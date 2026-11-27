@@ -89,6 +89,8 @@ const SFX = {
   dash() { noise(0.18, 0.2, 2600); tone('sine', 500, 900, 0.12, 0.06); },
   click() { tone('square', 520, 780, 0.05, 0.06); },
   step() { noise(0.07, 0.18, 300); },
+  quake() { noise(1.5, 0.4, 140); tone('sawtooth', 46, 36, 1.4, 0.22); },
+  alarm() { for (let i = 0; i < 4; i++) { tone('square', 880, 880, 0.18, 0.08, i * 0.4); tone('square', 660, 660, 0.18, 0.08, i * 0.4 + 0.2); } },
   pop() { tone('sine', 260, 900, 0.07, 0.3); noise(0.06, 0.3, 1800); },
   splat() { noise(0.09, 0.14, 500); },
   rumble() { noise(3.2, 0.5, 120); tone('sawtooth', 50, 38, 3.0, 0.3); },
@@ -106,13 +108,19 @@ const SONGS = {
            45,0,60,0,40,0,60,0, 41,0,57,0,36,0,57,0, 43,0,59,0,38,0,59,0, 36,0,52,0,43,0,48,0],
   },
   boss: { // fast, low and menacing
-    bpm: 184, wave: 'sawtooth',
+    bpm: 196, wave: 'sawtooth',
     lead: [76,0,79,76,82,0,79,76, 77,0,76,0,75,76,0,0, 79,0,82,79,85,0,82,79, 82,81,80,79,78,77,76,75,
            88,0,87,88,0,82,0,79, 77,76,0,77,76,0,71,0, 72,74,75,77,79,80,82,84, 87,0,87,0,83,83,83,83],
     bass: [28,28,40,28,28,40,28,40, 28,28,40,28,29,29,41,29, 31,31,43,31,31,43,31,43, 34,34,46,34,33,33,45,32,
            28,28,40,28,28,40,28,40, 28,28,40,28,29,29,41,29, 24,24,36,24,26,26,38,26, 27,27,39,27,35,35,35,35],
   },
 };
+{ const P1 = [76,0,75,76,0,75,76,79], Q1 = [76,0,75,76,0,72,71,0], up = (a, n) => a.map(v => v ? v + n : 0), bar = r => [r, r, r, r + 12, r, r, r + 12, r];
+  SONGS.panic = { bpm: 152, wave: 'square',
+    lead: [].concat(P1, Q1, up(P1, 3), up(Q1, 3), P1, Q1, up(P1, 5), [83,82,81,80,79,78,77,76]),
+    bass: [].concat(bar(28), bar(28), bar(31), bar(31), bar(28), bar(28), bar(33), bar(27)) }; }
+const collapsing = () => G.wave > 25 && !G.won;
+const calmSong = () => collapsing() ? 'panic' : 'happy';
 function setSong(name) {
   if (M.name === name) return;
   M.name = name; M.step = 0; M.next = A.ctx ? A.ctx.currentTime + 0.08 : 0;
@@ -127,7 +135,15 @@ function schedule() {
     if (boss && s.lead[i]) toneAt(t, 'square', mtof(s.lead[i] - 12) * 1.012, mtof(s.lead[i] - 12), sd * 0.9, 0.035, A.music);
     if (boss && i % 16 === 0) toneAt(t, 'sine', mtof(s.bass[i] + 24), mtof(s.bass[i] + 25), sd * 14, 0.03, A.music);
     if (s.bass[i]) toneAt(t, 'triangle', mtof(s.bass[i]), mtof(s.bass[i]), sd * (boss ? 0.8 : 1.4), 0.2, A.music);
-    const b = i % 8;
+    const b = i % 8, panic = M.name === 'panic';
+    if (boss) { // dissonant stabs, a wailing siren and a racing pulse
+      if (b === 0) { toneAt(t, 'sawtooth', mtof(s.bass[i] + 30), mtof(s.bass[i] + 30), sd * 1.6, 0.045, A.music); toneAt(t, 'sawtooth', mtof(s.bass[i] + 31), mtof(s.bass[i] + 31), sd * 1.6, 0.04, A.music); }
+      if (b === 5) toneAt(t, 'square', mtof(s.bass[i] + 42), mtof(s.bass[i] + 41), sd * 0.5, 0.03, A.music);
+      noiseAt(t + sd / 2, 0.02, 0.05, 9000, A.music, 'highpass');
+      if (i % 32 === 24) noiseAt(t, sd * 8, 0.1, 3000, A.music, 'bandpass');
+    }
+    if (boss || panic) { if (i % 16 === 0) toneAt(t, 'sine', 600, 940, sd * 8, boss ? 0.035 : 0.045, A.music); if (i % 16 === 8) toneAt(t, 'sine', 940, 600, sd * 8, boss ? 0.035 : 0.045, A.music); }
+    if (panic) { toneAt(t, 'square', b % 2 ? 1500 : 1900, 1500, 0.02, 0.04, A.music); if (b === 1 || b === 5) toneAt(t, 'sine', 120, 40, 0.1, 0.3, A.music); }
     if (b === 0 || b === 4 || (boss && b === 3)) toneAt(t, 'sine', 150, 45, 0.12, 0.35, A.music);
     if (b === 2 || b === 6) noiseAt(t, 0.09, boss ? 0.22 : 0.12, 5000, A.music, 'highpass');
     if (b % 2 === 1 || boss) noiseAt(t, 0.03, 0.06, 8000, A.music, 'highpass');
@@ -715,14 +731,35 @@ const worldStart = scene.children.length;
   sign(4.4, 0.95, neonText(512, 112, (g, w, h) => { txt(g, 'SELL', w / 2, h / 2 + 2, '900 92px Arial Black, Arial', '#3df2ff', 14); }, 1.9), HOLE.x, 6.6, HZ - 0.3, Math.PI);
   anim.signLocked = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  LOCKED', w / 2, h / 2, '900 86px Arial Black, Arial', '#ff2d5e', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
   anim.signOpen = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  OPEN', w / 2, h / 2, '900 86px Arial Black, Arial', '#3df2ff', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
-  // the exit, upstairs on the bridge: pay here to leave
-  box(5.6, 5.4, 0.3, std(0x0c121d, 0.3, 0.9), 0, BAL_H + 2.7, HZ - 0.2); box(4.4, 4.6, 0.05, glow(0xff1a1a, 2.6), 0, BAL_H + 2.3, HZ - 0.36);
-  anim.doorL = box(2.2, 4.6, 0.16, std(0x151f31, 0.25, 0.9), -1.1, BAL_H + 2.3, HZ - 0.46); anim.doorR = box(2.2, 4.6, 0.16, std(0x151f31, 0.25, 0.9), 1.1, BAL_H + 2.3, HZ - 0.46);
-  for (const [dr, sx] of [[anim.doorL, 0.48], [anim.doorR, -0.48]]) { const st = box(0.03, 1, 0.3, glow(0xff2d5e, 3), sx, 0, -0.3, dr); }
-  for (const s of [-1, 1]) box(0.1, 5.4, 0.1, glow(0xff2d5e, 3), s * 2.8, BAL_H + 2.7, HZ - 0.38);
-  sign(4.6, 0.9, neonText(512, 100, (g, w, h) => { txt(g, 'EXIT', w / 2, h / 2 + 2, '900 70px Arial Black, Arial', '#ff2d5e', 12); }, 2), 0, BAL_H + 5.95, HZ - 0.45, Math.PI);
-  sign(5.2, 0.7, neonText(1024, 130, (g, w, h) => { txt(g, 'PAY $200,000 TO LEAVE', w / 2, h / 2 + 2, '900 76px Arial Black, Arial', '#ffd23c', 10); }, 1.7), 0, BAL_H + 0.75, HZ - 3.2, Math.PI).rotation.x = -0.5;
-  box(0.5, 1.2, 0.5, std(0x0c121d, 0.3, 0.9), 3.4, BAL_H + 0.6, HZ - 1.2); box(0.42, 0.3, 0.06, glow(0xffd23c, 3), 3.4, BAL_H + 1.0, HZ - 1.46);
+  // the exit, upstairs on the bridge: a heavy blast door. Pay here to leave
+  const dz = HZ - 0.46, dy = BAL_H + 2.3, steelD = std(0x1a2436, 0.28, 0.92), chromeD = std(0xdfe6ee, 0.12, 1), plateD = std(0x24324c, 0.3, 0.9);
+  const hazD = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc21a'; for (let x = -64; x < w; x += 48) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 24, h); g.lineTo(x + 56, 0); g.lineTo(x + 32, 0); g.fill(); } });
+  hazD.wrapS = hazD.wrapT = T.RepeatWrapping;
+  const hazM = rp => { const t = hazD.clone(); t.needsUpdate = true; t.repeat.set(rp, 1); return new T.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.4, emissiveMap: t, emissive: new T.Color(0x6a4a00), emissiveIntensity: 1 }); };
+  box(7.4, 6.4, 0.5, std(0x0c121d, 0.3, 0.9), 0, BAL_H + 3.2, HZ - 0.25); box(4.4, 4.6, 0.05, glow(0xff1a1a, 2.6), 0, dy, HZ - 0.36);                       // bulkhead and the red glow behind the doors
+  box(5.6, 0.5, 0.5, hazM(5), 0, BAL_H + 4.95, HZ - 0.6); for (const s of [-1, 1]) box(0.5, 4.7, 0.5, hazM(4), s * 2.55, dy, HZ - 0.6).rotation.z = 0; // hazard-striped frame
+  for (const s of [-1, 1]) {
+    box(0.1, 5.2, 0.1, glow(0xff2d5e, 3), s * 2.95, BAL_H + 2.6, HZ - 0.55);
+    mesh(GEO.cylLo, steelD, s * 3.3, BAL_H + 2.3, HZ - 0.7, 0.16, 4.2, 0.16); mesh(GEO.cylLo, chromeD, s * 3.3, BAL_H + 3.6, HZ - 0.7, 0.09, 2.2, 0.09);  // hydraulic rams
+    for (const y of [0.3, 4.3]) mesh(GEO.cyl, steelD, s * 3.3, BAL_H + y, HZ - 0.7, 0.24, 0.3, 0.24);
+    mesh(GEO.cyl, steelD, s * 2.6, BAL_H + 5.75, HZ - 0.75, 0.2, 0.2, 0.2); const bc = mesh(GEO.sphere, glow(0xff7a1a, 3.5), s * 2.6, BAL_H + 5.98, HZ - 0.75, 0.17); anim.bob.push({ m: bc, y: BAL_H + 5.98, ph: s });   // warning beacons
+    for (let i = 0; i < 6; i++) mesh(GEO.ball, chromeD, s * 3.55, BAL_H + 0.5 + i * 1.05, HZ - 0.52, 0.06);                                              // bolts
+  }
+  anim.doorL = box(2.2, 4.6, 0.16, steelD, -1.1, dy, dz); anim.doorR = box(2.2, 4.6, 0.16, steelD, 1.1, dy, dz);
+  for (const [dr, sx] of [[anim.doorL, 0.48], [anim.doorR, -0.48]]) { // (children use fractions of the door's own size)
+    box(0.03, 1, 0.3, glow(0xff2d5e, 3), sx, 0, -0.3, dr);                                                                                               // glowing seam
+    for (const y of [0.27, -0.27]) box(0.74, 0.34, 0.3, plateD, -sx * 0.06, y, -0.45, dr);                                                               // inset armour plates
+    box(0.42, 0.06, 0.3, glow(0xff3a2a, 1.8), -sx * 0.06, 0.3, -0.64, dr); box(0.5, 0.09, 0.3, steelD, -sx * 0.06, 0.3, -0.6, dr);                       // a slit window
+    box(0.05, 0.3, 0.7, chromeD, sx * 0.7, -0.03, -0.8, dr);                                                                                             // handle
+    box(0.8, 0.035, 0.3, hazM(3), -sx * 0.06, -0.47, -0.5, dr);                                                                                          // kick stripe
+    for (const x of [-0.42, 0.42]) for (const y of [-0.45, -0.02, 0.45]) mesh(GEO.ball, chromeD, x, y, -0.6, 0.026, 0.012, 0.36, dr);                     // rivets
+  }
+  const fl = new T.Mesh(new T.PlaneGeometry(6, 1.2), hazM(5)); fl.rotation.x = -Math.PI / 2; fl.position.set(0, BAL_H + 0.012, HZ - 1.6); scene.add(fl);
+  sign(3.4, 1.0, neonText(512, 150, (g, w, h) => { txt(g, 'EXIT', w / 2, h / 2 + 2, '900 120px Arial Black, Arial', '#ff2d5e', 16); }, 2), 0, BAL_H + 9.0, HZ - 0.5, Math.PI);
+  sign(11.5, 1.15, neonText(2048, 200, (g, w, h) => { txt(g, 'PAY OFF YOUR DEBT OF $200,000 TO ESCAPE', w / 2, h / 2 + 2, '900 86px Arial Black, Arial', '#ffd23c', 14); }, 1.8), 0, BAL_H + 7.75, HZ - 0.5, Math.PI);
+  sign(7.4, 0.85, neonText(1024, 120, (g, w, h) => { txt(g, 'SOMETHING GUARDS THE DOOR', w / 2, h / 2 + 2, '900 62px Arial Black, Arial', '#ff2d2d', 12); }, 1.9), 0, BAL_H + 6.75, HZ - 0.5, Math.PI);
+  box(0.6, 1.3, 0.5, std(0x0c121d, 0.3, 0.9), 4.3, BAL_H + 0.65, HZ - 1.2);                                                                              // pay terminal
+  sign(0.5, 0.36, neonText(256, 180, (g, w, h) => { g.fillStyle = 'rgba(255,194,26,.18)'; g.fillRect(0, 0, w, h); txt(g, 'PAY', w / 2, 60, '900 60px Arial', '#ffd23c', 8); txt(g, '$200,000', w / 2, 130, '900 46px Arial', '#ffd23c', 8); }, 1.8), 4.3, BAL_H + 1.05, HZ - 1.46, Math.PI);
   // floating holo screens
   const lines = [['FACILITY 7', 'HOT DOG OUTPUT  99.7%', 'CANNING LINE  ONLINE'], ['WORKER STATUS', 'DEBT REMAINING', '$ 200,000'], ['CAUTION', 'LIVE PRODUCT', 'KEEP HANDS CLEAR'], ['SECTOR B', 'SEALED', 'AUTHORISED STAFF ONLY']];
   [[-22, 12, -HZ + 0.2, 0], [22, 12, -HZ + 0.2, 0], [-16, 4.6, -HZ + 0.2, 0], [26, 12.5, HZ - 0.2, Math.PI]].forEach(([x, y, z, ry], i) => {
@@ -1044,7 +1081,7 @@ function updateChunks(dt) {
     c.vy -= 20 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.w * dt; c.rz += c.w * 0.6 * dt;
     c.x = clamp(c.x, -HX + 0.2, HX - 0.2); c.z = clamp(c.z, -HZ + 0.2, HZ - 0.2);
     const gy = groundAt(c.x, c.z, c.y + 0.3) + c.s * 0.7;
-    if (c.y < gy) { c.y = gy; c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6; c.w *= 0.5; if (Math.abs(c.vy) < 1.2) { c.rest = true; if (Math.random() < 0.3) splat(c.x, c.y, c.z, rand(0.4, 0.8), 0xb00a12); } }
+    if (c.y < gy) { c.y = gy; c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6; c.w *= 0.5; if (Math.abs(c.vy) < 1.2) { c.rest = true; if (!c.dry && Math.random() < 0.3) splat(c.x, c.y, c.z, rand(0.4, 0.8), 0xb00a12); } }
   }
   chunkMesh.count = chunks.length;
   for (let i = 0; i < chunks.length; i++) {
@@ -1988,7 +2025,7 @@ const BOSS_EVERY = 10;
 function buildWave() {
   const n = G.wave, q = [];
   let count = Math.round(3 + 1.5 * (n - 1) + 0.12 * (n - 1) * (n - 1));
-  G.bossWave = G.isFinal || n % BOSS_EVERY === 0;
+  G.bossWave = G.isFinal || n % BOSS_EVERY === 0 || n === 25;
   if (G.isFinal) { q.push('FINAL'); count = 0; }
   else if (G.bossWave) { q.push('BOSS'); count = Math.round(count / 3); }
   const w = {}; let tot = 0;
@@ -2000,7 +2037,7 @@ function spawnNext() {
   const t = G.spawnQ.shift();
   if (t === 'BOSS') {
     const tier = Math.floor(G.wave / BOSS_EVERY);
-    spawnDog(null, { kind: 'mini', tier, name: BOSSN[Math.min(tier, BOSSN.length) - 1],
+    spawnDog(null, { kind: 'mini', tier, name: G.wave === 25 ? 'THE FOREMAN' : BOSSN[Math.min(tier, BOSSN.length) - 1],
       def: { color: 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: 16 + 3 * tier, val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
   } else if (t === 'FINAL') {
     spawnDog(null, { kind: 'final', tier: 3, name: 'THE BIG BUN', def: { color: 0xc03a22, hp: 500, speed: 2.3, dmg: 22, val: 4, scale: 5.5 } });
@@ -2015,7 +2052,7 @@ function startWave() {
   P.sucker = false; syncSucker(); setCovers(true);
   const fresh = Object.keys(DOGS).find(k => DOGS[k].from === G.wave && G.wave > 1);
   showMsg(G.isFinal ? 'FINAL BOSS: THE BIG BUN' : G.bossWave ? 'BOSS WAVE ' + G.wave : 'WAVE ' + G.wave + (DOGS[fresh] && DOGS[fresh].gun ? ': THEY HAVE GUNS NOW' : ''), 2.6);
-  setSong(G.bossWave ? 'boss' : 'happy'); refreshBreak();
+  setSong(G.bossWave ? 'boss' : calmSong()); refreshBreak();
   if (G.bossWave) { // the boss gets a proper entrance
     G.countdown = 0; msgTimer = 0; $('msg').style.opacity = 0; spawnNext();
     const d = dogs[dogs.length - 1]; d.riseDur = 3.4; startCine(d);
@@ -2026,13 +2063,14 @@ function restartWave() {
   showMsg('TRY AGAIN: WAVE ' + G.wave, 2.2);
 }
 function endWave() {
-  G.inBreak = true; P.hp = maxHp(); setSong('happy'); SFX.power();
+  G.inBreak = true; P.hp = maxHp(); setSong(calmSong()); SFX.power();
   if (G.isFinal) { // he drops the key to the way out
     G.isFinal = false; G.keyPhase = 1; const k = G.keyPos || { x: 0, z: -8 }; keyObj.position.set(k.x, 1.3, k.z); keyObj.visible = true;
     showMsg('THE BIG BUN IS TOAST. GRAB THE HOT DOG KEY', 4.5); SFX.win(); refreshBreak(); return;
   }
   const boss = G.bossWave; G.wave++; save(); SFX.buy(); refreshBreak();
-  if (boss) { applyStage(); showMsg('BOSS DOWN. THE FACILITY IS FALLING APART', 3.2); } else showMsg('WAVE CLEARED: SHIELD DOWN', 2.2);
+  if (boss && G.wave === 26 && !G.won) startCollapse();
+  else if (boss) { applyStage(); showMsg('BOSS DOWN. THE FACILITY IS FALLING APART', 3.2); } else showMsg('WAVE CLEARED: SHIELD DOWN', 2.2);
 }
 function updateWave(dt) {
   if (G.deadT > 0) { G.deadT -= dt; if (G.deadT <= 0) restartWave(); return; }
@@ -2138,7 +2176,7 @@ function victory(signed) {
 const COST = 200000;
 const fade = (op, col) => { const f = $('fade'); if (col) f.style.background = col; f.style.opacity = op; };
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-const nearExit = () => G.level === 'main' && P.y > BAL_H - 0.5 && Math.abs(P.x) < 4.5 && P.z > HZ - 6;
+const nearExit = () => G.level === 'main' && P.y > BAL_H - 0.5 && Math.abs(P.x) < 5.5 && P.z > HZ - 6;
 const canUseExit = () => nearExit() && G.inBreak && !G.cine && G.state === 'play' && (U.free || G.money >= COST);
 function getPrompt() {
   if (G.state !== 'play' || G.cine || G.deadT > 0) return '';
@@ -2223,14 +2261,14 @@ function updateKey(dt) {
 function finishEnding(signed) {
   G.dialog = false; show($('contract'), false); G.ends[signed ? 'job' : 'free'] = true;
   endCineNow(); office.visible = false; fade(0); G.won = true; G.wave++; G.keyPhase = 0; G.inBreak = true;
-  setLevel('main'); Object.assign(P, { x: 0, y: 0, z: 6, yaw: 0, pitch: 0, hp: maxHp() }); setCovers(false); save(); setSong('happy');
+  setLevel('main'); Object.assign(P, { x: 0, y: 0, z: 6, yaw: 0, pitch: 0, hp: maxHp() }); setCovers(false); save(); syncCollapse(); setSong('happy');
   victory(signed);
 }
 function pause() { if (G.state !== 'play' || G.paused || G.treeOpen || G.dialog) return; G.paused = true; show($('pause'), true); }
 function resume() { G.paused = false; show($('pause'), false); lock(); }
 function begin(fresh) {
   initAudio();
-  if (fresh) { for (const k in U) U[k] = 0; Object.assign(G, { wave: 1, money: 0, won: false, finalPending: false, kills: 0, sold: 0 }); try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  if (fresh) { for (const k in U) U[k] = 0; Object.assign(G, { wave: 1, money: 0, won: false, finalPending: false, kills: 0, sold: 0 }); if (!G.noSave) try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   else applySave(readSave());
   if (params.has('wave')) G.wave = +params.get('wave') || 1;
   if (params.has('money')) G.money = +params.get('money') || 0;
@@ -2242,7 +2280,7 @@ function begin(fresh) {
   Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: maxHp(), fuel: 5, ground: true, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 });
   G.state = 'play'; G.inBreak = true; G.paused = false; G.deadT = 0; G.isFinal = false;
   show($('title'), false); show($('win'), false); show($('hud'), true);
-  buildVM(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); setSong('happy'); refreshBreak(); lock();
+  buildVM(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); syncCollapse(); setSong(calmSong()); refreshBreak(); lock();
   showMsg(G.wave === 1 ? 'WELCOME TO THE FACILITY' : 'WELCOME BACK', 2.5);
 }
 
@@ -2282,7 +2320,7 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; input.fireM = input.grabM = false; });
 canvas.addEventListener('mousedown', e => {
   if (isTouch || G.state !== 'play') return;
-  if (document.pointerLockElement !== canvas && !noLock) { lock(); return; }
+  if (document.pointerLockElement !== canvas) { lock(); if (!noLock) return; }
   if (e.button === 0) input.fireM = true; if (e.button === 2) input.grabM = true;
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) input.fireM = false; if (e.button === 2) input.grabM = false; });
@@ -2357,6 +2395,30 @@ document.addEventListener('visibilitychange', () => {
 
 /* ======================= MAIN LOOP ======================= */
 let last = performance.now(), lum = 1, shieldOp = 0;
+function syncCollapse() {
+  const on = collapsing(); document.body.classList.toggle('collapse', on);
+  for (const b of anim.bars) b.m.material.color.set(on ? 0xff2a1a : 0xcfe6ff).multiplyScalar(Math.abs(b.m.position.x) > HX ? 1.6 : 3.2);
+  sun.color.set(on ? 0xff8a78 : 0xdcebff);
+}
+function startCollapse() {
+  applyStage(); syncCollapse(); setSong('panic'); SFX.alarm(); SFX.quake(); G.quake = 2.5; G.quakeT = 9; rubble(26);
+  const a = $('alert'); show(a, true); clearTimeout(startCollapse.t); startCollapse.t = setTimeout(() => show(a, false), 10000);
+}
+function rubble(n) { // bits of ceiling coming down
+  for (let k = 0; k < n; k++) {
+    if (chunks.length >= CHUNK_MAX) chunks.shift();
+    const x = clamp(P.x + rand(-26, 26), -HX + 1, HX - 1), z = clamp(P.z + rand(-18, 18), -HZ + 1, HZ - 1), g = rand(0.12, 0.3);
+    chunks.push({ x, y: WALL_H - 0.6, z, vx: rand(-1, 1), vy: rand(-3, 0), vz: rand(-1, 1), s: rand(0.05, 0.16), rx: rand(6), rz: rand(6), w: rand(-10, 10), life: rand(7, 12), col: new T.Color(g, g * 1.05, g * 1.2), rest: false, dry: true });
+    drop(x, WALL_H - 0.7, z, rand(-0.6, 0.6), -1, rand(-0.6, 0.6), 0x55606e, 1.6, 0.035, 5, 0);
+  }
+}
+function updateCollapse(dt) {
+  if ((G.quakeT = (G.quakeT ?? 6) - dt) <= 0) { G.quakeT = rand(8, 16); G.quake = rand(1.2, 2); SFX.quake(); rubble(16); }   // a tremor every so often
+  G.quake = Math.max(0, (G.quake || 0) - dt);
+  if (Math.random() < dt * 1.6) rubble(1);
+  const a = 0.005 + 0.045 * Math.min(1, G.quake);
+  camera.position.x += rand(-a, a); camera.position.y += rand(-a, a); camera.rotation.z = rand(-a, a) * 0.3; camera.updateMatrixWorld(true);
+}
 function update(dt) {
   G.time += dt;
   input.fire = input.fireM || input.fireT || keys.KeyV;
@@ -2367,6 +2429,7 @@ function update(dt) {
   updateWave(dt);
   if (G.deadT <= 0) { updatePlayer(dt); updateFire(dt); }
   updateDogs(dt); updateShots(dt); updateBalls(dt); updateGlobs(dt); updateCorpses(dt); updateCans(dt);
+  if (collapsing() && G.level === 'main' && G.deadT <= 0) updateCollapse(dt);
 }
 function animateWorld(now, dt) {
   const t = now / 1000; TIME.value = t;
@@ -2389,7 +2452,8 @@ function animateWorld(now, dt) {
   matFinal.uniforms.exposure.value = 1.05 * lum; renderer.toneMappingExposure = 1.05 * lum;
   anim.covers.position.y = lerp(anim.covers.position.y, coversOn ? 0 : -3.3, dt * 2.5); anim.covers.visible = anim.covers.position.y > -3.2;
   const bossUp = dogs.some(d => d.boss) && !(G.cine && G.cine.kind === 'end'), tn = matFinal.uniforms.tint.value;   // everything goes red while a boss is alive
-  tn.set(lerp(tn.x, bossUp ? 1.16 : 1, dt * 2), lerp(tn.y, bossUp ? 0.8 : 1, dt * 2), lerp(tn.z, bossUp ? 0.84 : 1, dt * 2));
+  const red = collapsing() && G.state === 'play' && !(G.cine && G.cine.kind === 'end'), pulse = red ? 0.06 * Math.sin(t * 3.2) : 0;
+  tn.set(lerp(tn.x, red ? 1.5 + pulse * 2 : bossUp ? 1.16 : 1, dt * 2), lerp(tn.y, red ? 0.5 : bossUp ? 0.8 : 1, dt * 2), lerp(tn.z, red ? 0.46 : bossUp ? 0.84 : 1, dt * 2));
   if (hatch.visible && !dogs.some(d => d.state === 'rise')) hatch.visible = false;
   // broken lights flicker and spit sparks as the place falls apart
   for (const b of anim.bars) { if (b.cone) b.cone.visible = b.m.visible; } for (const b of anim.bars) b.m.visible = b.die > envStage || Math.sin(t * 31 + b.ph) + Math.sin(t * 7.3 + b.ph * 2) > (b.die === envStage ? 0.2 : 1.6);
@@ -2427,6 +2491,8 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('fwd')) keys.KeyW = true;
   if (params.has('reload')) { P.ammo = 0; }
   if (params.has('vac')) U.vac = +params.get('vac');
+  syncCollapse(); setSong(G.inBreak ? calmSong() : M.name);
+  if (params.has('endwave')) { clearDogs(); G.spawnQ = []; G.countdown = 0; update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('endc')) { enterBossRoom(); G.inBreak = true; G.keyPhase = 2; P.x = 0; P.y = 0; P.z = -HZ + 4; for (let i = 0, n = (+params.get('endc') || 0) * 60; i < n; i++) update(1 / 60); }
@@ -2446,7 +2512,8 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('bot')) keys.KeyV = keys.KeyC = false;
   if (params.has('rp')) { startReload(); P.reload = P.reloadMax * (1 - +params.get('rp')); updatePlayer(0); }
   keys.KeyW = false;
-  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + ' level ' + G.level + ' key ' + G.keyPhase + ' cine ' + (G.cine ? (G.cine.kind || 'boss') + ' ' + G.cine.t.toFixed(1) : '-') + '\n';
+  if (params.has('warm')) for (let i = 0; i < 80; i++) animateWorld(performance.now(), 0.05);
+  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + ' level ' + G.level + ' key ' + G.keyPhase + ' collapse ' + collapsing() + ' cine ' + (G.cine ? (G.cine.kind || 'boss') + ' ' + G.cine.t.toFixed(1) : '-') + '\n';
   window.__game = { G, P, U, dogs, cans, corpses, input };
 }
 })();
