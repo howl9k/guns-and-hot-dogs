@@ -103,6 +103,21 @@ body.touch #touch{display:block}
 .node.locked{opacity:.38}
 .node.free.avail,.node.free.poor{border-color:var(--warn);box-shadow:0 0 14px var(--warn)}
 @keyframes pulse{to{transform:scale(1.045)}}
+.tbtn.sm{width:clamp(50px,13.5vmin,62px);height:clamp(50px,13.5vmin,62px);display:none}
+.tbtn.lit{background:rgba(61,242,255,.4)}
+#btnBlast{right:calc(max(22px,env(safe-area-inset-right)) + clamp(96px,27vmin,120px));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(70px,19vmin,86px))}
+#btnDash{right:calc(max(22px,env(safe-area-inset-right)) + clamp(160px,44vmin,198px));bottom:max(20px,env(safe-area-inset-bottom))}
+#btnBomb{right:calc(max(22px,env(safe-area-inset-right)) + clamp(160px,44vmin,198px));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(58px,15.5vmin,70px))}
+body.sucker #btnBlast,body.has-dash #btnDash,body.has-bomb #btnBomb{display:flex}
+#abilTxt{color:var(--c);font-size:.9em}
+#cine{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+body.cine #cine{opacity:1}
+#cine .lb{position:absolute;left:0;right:0;height:13%;background:#000}
+#cine .lb.t{top:0}#cine .lb.b{bottom:0}
+#cineCard{position:absolute;left:0;right:0;bottom:17%;text-align:center;font-family:Orbitron,sans-serif}
+#cineSub{font-size:clamp(12px,3vmin,20px);letter-spacing:8px;color:#ffb3c2;font-weight:800}
+#cineName{font-size:clamp(28px,10vmin,84px);font-weight:900;letter-spacing:6px;color:#fff;text-shadow:0 0 18px #ff2d5e,0 0 50px #ff2d2d,0 0 90px #a00000}
+body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,body.cine #bossWrap,body.cine #msg,body.cine #pops{opacity:0}
 #err{position:absolute;left:0;bottom:0;color:#f55;font:12px monospace;background:#000c;max-width:100%;white-space:pre-wrap;z-index:99}
 @media (max-height:460px){
   .overlay h1{font-size:clamp(24px,13vmin,60px)}
@@ -151,6 +166,7 @@ body.touch #touch{display:block}
       <div><svg class="ic"><use href="#i-dog"/></svg> <span id="leftTxt"></span></div>
       <div id="ammoTxt"></div>
       <div><svg class="ic"><use href="#i-can"/></svg> <span id="cansTxt"></span></div>
+      <div id="abilTxt"></div>
       <div id="sysBtns">
         <button id="btnFull" class="hidden"><svg class="ic"><use href="#i-full"/></svg></button>
         <button id="btnMute"><svg class="ic"><use id="muteUse" href="#i-sound"/></svg></button>
@@ -163,6 +179,7 @@ body.touch #touch{display:block}
     <div id="cross"></div>
     <div id="pops"></div>
     <div id="hurt"></div>
+    <div id="cine"><div class="lb t"></div><div class="lb b"></div><div id="cineCard"><div id="cineSub"></div><div id="cineName"></div></div></div>
     <div id="breakBar" class="hidden">
       <button id="btnTree" class="btn"><svg class="ic"><use href="#i-tree"/></svg> Upgrades<kbd>U</kbd></button>
       <button id="btnNext" class="btn hot"><svg class="ic"><use href="#i-play"/></svg> <span id="nextLbl">Start wave</span><kbd>Enter</kbd></button>
@@ -171,7 +188,10 @@ body.touch #touch{display:block}
       <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
       <div id="btnGrab" class="tbtn"><svg class="ic"><use href="#i-hand"/></svg></div>
       <div id="btnJump" class="tbtn"><svg class="ic"><use href="#i-jump"/></svg></div>
-      <div id="btnFire" class="tbtn"><svg class="ic"><use href="#i-gun"/></svg></div>
+      <div id="btnBlast" class="tbtn sm"><svg class="ic"><use href="#i-throw"/></svg></div>
+      <div id="btnDash" class="tbtn sm"><svg class="ic"><use href="#i-bolt"/></svg></div>
+      <div id="btnBomb" class="tbtn sm"><svg class="ic"><use href="#i-burst"/></svg></div>
+      <div id="btnFire" class="tbtn"><svg class="ic"><use id="fireUse" href="#i-gun"/></svg></div>
     </div>
   </div>
 
@@ -182,10 +202,11 @@ body.touch #touch{display:block}
       <button id="btnPlay" class="btn hot big">Play</button>
       <button id="btnNew" class="btn big hidden">New game</button>
     </div>
-    <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot / throw cans · <b>E</b> grab cans ·
-      <b>Space</b> jump · <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
+    <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot · <b>E</b> switch between your weapon and the sucker gun ·
+      <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon · <b>Space</b> jump · <b>Shift</b> dash · <b>Q</b> sauce bomb ·
+      <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
     <p id="howTouch" class="hidden">Works upright or sideways. Left thumb: <b>joystick</b> · Drag the screen to <b>look</b> ·
-      <svg class="ic"><use href="#i-gun"/></svg> hit / shoot / throw cans · <svg class="ic"><use href="#i-hand"/></svg> grab cans · <svg class="ic"><use href="#i-jump"/></svg> jump</p>
+      <svg class="ic"><use href="#i-gun"/></svg> hit / shoot · <svg class="ic"><use href="#i-hand"/></svg> swap to the sucker gun (then fire sucks, <svg class="ic"><use href="#i-throw"/></svg> blasts out) · tap your weapon name to change guns · <svg class="ic"><use href="#i-jump"/></svg> jump</p>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -213,6 +234,6 @@ body.touch #touch{display:block}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>
