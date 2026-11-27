@@ -27,6 +27,7 @@ svg.ic{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentC
 .bar{position:relative;height:16px;border-radius:4px;background:#000a;border:1px solid var(--line);overflow:hidden;margin-top:6px}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#ff2d5e,#ff7a9a);box-shadow:0 0 10px #ff2d5e}
 .bar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:15px;letter-spacing:1px}
+.bar.stam{height:8px}.bar.stam i{background:linear-gradient(90deg,#ffd23c,#b6f24a);box-shadow:0 0 8px #ffd23c}
 .bar.fuel{height:8px}.bar.fuel i{background:linear-gradient(90deg,var(--b),var(--c));box-shadow:0 0 10px var(--c)}
 #tr{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));text-align:right;font-size:clamp(13px,2.9vmin,17px);line-height:1.35;padding:8px 12px}
 #waveTxt{font-family:Orbitron,sans-serif;font-size:clamp(15px,3.6vmin,21px);font-weight:800;color:var(--c);letter-spacing:1px}
@@ -196,6 +197,7 @@ body.cine #prompt{opacity:0}
     <div id="tl" class="panel">
       <div id="money">$0</div>
       <div class="bar"><i id="hpFill"></i><span id="hpTxt"></span></div>
+      <div class="bar stam"><i id="stamFill"></i></div>
       <div class="bar fuel hidden" id="fuelBar"><i id="fuelFill"></i></div>
     </div>
     <div id="tr" class="panel">
@@ -206,6 +208,7 @@ body.cine #prompt{opacity:0}
       <div id="abilTxt"></div>
       <div id="sysBtns">
         <button id="btnFull" class="hidden"><svg class="ic"><use href="#i-full"/></svg></button>
+        <button id="btnRestart" title="Restart wave"><svg class="ic"><use href="#i-reload"/></svg></button>
         <button id="btnMute"><svg class="ic"><use id="muteUse" href="#i-sound"/></svg></button>
         <button id="btnPause"><svg class="ic"><use href="#i-pause"/></svg></button>
       </div>
@@ -245,7 +248,7 @@ body.cine #prompt{opacity:0}
       <button id="btnNew" class="btn big hidden">New game</button>
     </div>
     <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot · <b>E</b> switch between your weapon and the sucker gun ·
-      <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon · <b>Space</b> jump · <b>Shift</b> dash · <b>Q</b> sauce bomb ·
+      <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon · <b>Space</b> jump · <b>Shift</b> sprint · <b>X</b> dash · <b>Q</b> sauce bomb · <b>Backspace</b> restart wave ·
       <b>F</b> use the exit door · <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
     <p id="howTouch" class="hidden">Works upright or sideways. Left thumb: <b>joystick</b> · Drag the screen to <b>look</b> ·
       <svg class="ic"><use href="#i-gun"/></svg> hit / shoot · <svg class="ic"><use href="#i-hand"/></svg> swap to the sucker gun (then fire sucks, <svg class="ic"><use href="#i-throw"/></svg> blasts out) · tap your weapon name to change guns · <svg class="ic"><use href="#i-jump"/></svg> jump</p>
@@ -254,6 +257,7 @@ body.cine #prompt{opacity:0}
   <div id="pause" class="overlay hidden">
     <h2>PAUSED</h2>
     <button id="btnResume" class="btn hot big">Resume</button>
+    <button id="btnRestart2" class="btn big">Restart wave</button>
     <p id="pauseTip">Click to jump back in</p>
   </div>
 
@@ -287,6 +291,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>
