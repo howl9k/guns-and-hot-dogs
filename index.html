@@ -117,7 +117,19 @@ body.cine #cine{opacity:1}
 #cineCard{position:absolute;left:0;right:0;bottom:17%;text-align:center;font-family:Orbitron,sans-serif}
 #cineSub{font-size:clamp(12px,3vmin,20px);letter-spacing:8px;color:#ffb3c2;font-weight:800}
 #cineName{font-size:clamp(28px,10vmin,84px);font-weight:900;letter-spacing:6px;color:#fff;text-shadow:0 0 18px #ff2d5e,0 0 50px #ff2d2d,0 0 90px #a00000}
-body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,body.cine #bossWrap,body.cine #msg,body.cine #pops{opacity:0}
+body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,body.cine #bossWrap,body.cine #msg,body.cine #pops{opacity:0!important}
+body.cine #breakBar{display:none!important}
+#prompt{position:absolute;left:0;right:0;bottom:31%;text-align:center;font-family:Orbitron,sans-serif;font-weight:800;letter-spacing:1px;font-size:clamp(13px,3.2vmin,20px);color:var(--gold);text-shadow:0 0 12px #c80,0 0 4px #000;padding:0 16px}
+#btnUse{right:calc(max(22px,env(safe-area-inset-right)) + clamp(96px,27vmin,120px));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(134px,36vmin,164px));border-color:var(--gold);color:var(--gold)}
+body.has-use #btnUse{display:flex}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;z-index:6}
+#contract{background:rgba(0,0,0,.55);z-index:7}
+#paper{background:#f2ecd8;color:#2a2418;max-width:460px;padding:22px 26px;border-radius:3px;transform:rotate(-1.5deg);box-shadow:0 18px 50px #000;font-family:Georgia,serif;text-align:left;margin-bottom:18px}
+#paper h3{margin:0 0 10px;font-size:20px;letter-spacing:3px;text-align:center;border-bottom:2px solid #2a2418;padding-bottom:8px}
+#paper p{color:#2a2418;font-size:clamp(13px,2.8vmin,16px);margin:8px 0}
+#paper p b{color:#000}
+#paper .sig{margin-top:18px;font-style:italic}
+body.cine #prompt{opacity:0}
 #err{position:absolute;left:0;bottom:0;color:#f55;font:12px monospace;background:#000c;max-width:100%;white-space:pre-wrap;z-index:99}
 @media (max-height:460px){
   .overlay h1{font-size:clamp(24px,13vmin,60px)}
@@ -175,6 +187,7 @@ body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,bo
     </div>
     <div id="bossWrap" class="hidden"><div id="bossName"></div><div class="bar boss"><i id="bossFill"></i></div></div>
     <div id="msg"></div>
+    <div id="prompt"></div>
     <div id="hint"></div>
     <div id="cross"></div>
     <div id="pops"></div>
@@ -189,6 +202,7 @@ body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,bo
       <div id="btnGrab" class="tbtn"><svg class="ic"><use href="#i-hand"/></svg></div>
       <div id="btnJump" class="tbtn"><svg class="ic"><use href="#i-jump"/></svg></div>
       <div id="btnBlast" class="tbtn sm"><svg class="ic"><use href="#i-throw"/></svg></div>
+      <div id="btnUse" class="tbtn sm"><svg class="ic"><use href="#i-door"/></svg></div>
       <div id="btnDash" class="tbtn sm"><svg class="ic"><use href="#i-bolt"/></svg></div>
       <div id="btnBomb" class="tbtn sm"><svg class="ic"><use href="#i-burst"/></svg></div>
       <div id="btnFire" class="tbtn"><svg class="ic"><use id="fireUse" href="#i-gun"/></svg></div>
@@ -204,7 +218,7 @@ body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,bo
     </div>
     <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot · <b>E</b> switch between your weapon and the sucker gun ·
       <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon · <b>Space</b> jump · <b>Shift</b> dash · <b>Q</b> sauce bomb ·
-      <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
+      <b>F</b> use the exit door · <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
     <p id="howTouch" class="hidden">Works upright or sideways. Left thumb: <b>joystick</b> · Drag the screen to <b>look</b> ·
       <svg class="ic"><use href="#i-gun"/></svg> hit / shoot · <svg class="ic"><use href="#i-hand"/></svg> swap to the sucker gun (then fire sucks, <svg class="ic"><use href="#i-throw"/></svg> blasts out) · tap your weapon name to change guns · <svg class="ic"><use href="#i-jump"/></svg> jump</p>
   </div>
@@ -227,13 +241,24 @@ body.cine #tl,body.cine #tr,body.cine #cross,body.cine #hint,body.cine #touch,bo
   </div>
 
   <div id="win" class="overlay hidden">
-    <h1>YOU ESCAPED<small>THE FACILITY</small></h1>
+    <h1 id="winTitle">YOU ESCAPED<small>THE FACILITY</small></h1>
     <p id="winStats"></p>
     <div><button id="btnKeep" class="btn big">Keep playing</button><button id="btnAgain" class="btn hot big">New game</button></div>
   </div>
+  <div id="contract" class="overlay hidden">
+    <div id="paper">
+      <h3>EMPLOYMENT CONTRACT</h3>
+      <p>The figure in the dark slides a sheet of paper across the desk.</p>
+      <p><i>"You're good at this. We have another factory. This one has fries."</i></p>
+      <p><b>New position:</b> Facility 8, the Fry Factory.</p>
+      <p class="sig">Sign here: ______________________</p>
+    </div>
+    <div><button id="btnSign" class="btn hot big">Sign it</button><button id="btnNoSign" class="btn big">Don't sign</button></div>
+  </div>
+  <div id="fade"></div>
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

@@ -88,6 +88,8 @@ const SFX = {
   laser() { tone('sawtooth', 900, 700, 0.09, 0.05); },
   dash() { noise(0.18, 0.2, 2600); tone('sine', 500, 900, 0.12, 0.06); },
   click() { tone('square', 520, 780, 0.05, 0.06); },
+  step() { noise(0.07, 0.18, 300); },
+  splat() { noise(0.09, 0.14, 500); },
   rumble() { noise(3.2, 0.5, 120); tone('sawtooth', 50, 38, 3.0, 0.3); },
   roar() { tone('sawtooth', 110, 40, 1.0, 0.4); noise(0.9, 0.3, 400); },
   win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('square', f, f, 0.22, 0.12, i * 0.14)); },
@@ -141,10 +143,10 @@ const WEAPONS = [
   { id: 'fists', name: 'Fists', kind: 'melee', dmg: 1, rate: 2.5, range: 2.6, arc: 0.5, multi: 1 },
   { id: 'fork', name: 'Fork', kind: 'melee', dmg: 2.5, rate: 2.8, range: 3.2, arc: 0.6, multi: 1 },
   { id: 'pan', name: 'Frying Pan', kind: 'melee', dmg: 4, rate: 2.2, range: 3.4, arc: 0.2, multi: 99 },
-  { id: 'pistol', name: 'Ketchup Pistol', kind: 'gun', dmg: 7, rate: 4, range: 60, mag: 12, reload: 1.4, spread: 0.01, pellets: 1, sfx: 'pistol', col: 0xff3322 },
-  { id: 'smg', name: 'Sriracha SMG', kind: 'gun', dmg: 4.5, rate: 11, range: 45, mag: 36, reload: 1.6, spread: 0.035, pellets: 1, sfx: 'mg', col: 0xff5a22 },
-  { id: 'shotgun', name: 'Mustard Shotgun', kind: 'gun', dmg: 6, rate: 1.5, range: 30, mag: 6, reload: 2.0, spread: 0.07, pellets: 8, sfx: 'shotgun', col: 0xffd23c },
-  { id: 'rifle', name: 'Relish Rifle', kind: 'gun', dmg: 45, rate: 1.3, range: 120, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 5, sfx: 'rifle', col: 0x6dff5a },
+  { id: 'pistol', sauce: 0xb00a12, name: 'Ketchup Pistol', kind: 'gun', dmg: 7, rate: 4, range: 60, mag: 12, reload: 1.4, spread: 0.01, pellets: 1, sfx: 'pistol', col: 0xff3322 },
+  { id: 'smg', sauce: 0xc8300a, name: 'Sriracha SMG', kind: 'gun', dmg: 4.5, rate: 11, range: 45, mag: 36, reload: 1.6, spread: 0.035, pellets: 1, sfx: 'mg', col: 0xff5a22 },
+  { id: 'shotgun', sauce: 0xd9a400, name: 'Mustard Shotgun', kind: 'gun', dmg: 6, rate: 1.5, range: 30, mag: 6, reload: 2.0, spread: 0.07, pellets: 8, sfx: 'shotgun', col: 0xffd23c },
+  { id: 'rifle', sauce: 0x3f8a2a, name: 'Relish Rifle', kind: 'gun', dmg: 45, rate: 1.3, range: 120, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 5, sfx: 'rifle', col: 0x6dff5a },
   { id: 'flame', name: 'Flamethrower', kind: 'flame', dmg: 4, rate: 12, range: 9, mag: 100, reload: 2.2 },
   { id: 'meatball', name: 'Meatball Launcher', kind: 'lob', dmg: 60, rate: 1.2, mag: 4, reload: 2.4, radius: 4.5 },
   { id: 'mg', name: 'Machine Gun', kind: 'gun', dmg: 11, rate: 12, range: 70, mag: 60, reload: 2.5, spread: 0.025, pellets: 1, sfx: 'mg', col: 0x9fe8ff },
@@ -199,7 +201,7 @@ const SAVE_KEY = 'gunsAndHotDogs1';
 /* ======================= STATE ======================= */
 const U = { weapon: 0, dmg: 0, speed: 0, money: 0, health: 0, throw: 0, vac: 0, reload: 0, moves: 0, free: 0 };
 const G = { state: 'title', paused: false, treeOpen: false, wave: 1, money: 0, inBreak: true, countdown: 0, spawnQ: [], spawnT: 0,
-  isFinal: false, finalPending: false, won: false, deadT: 0, kills: 0, sold: 0, time: 0, noSave: false, bossWave: false };
+  isFinal: false, finalPending: false, won: false, level: 'main', ends: {}, keyPhase: 0, keyPos: null, cine: null, dialog: false, deadT: 0, kills: 0, sold: 0, time: 0, noSave: false, bossWave: false };
 const P = { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: 100, ground: true, dj: false, fuel: 5, cd: 0, ammo: 0, reload: 0,
   carry: [], kick: 0, prevJump: false, bob: 0, fullT: 0, side: 1, reloadMax: 1, wsel: 0, ammoBy: {}, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 };
 const maxHp = () => 100 + 25 * U.health;
@@ -210,14 +212,14 @@ const hpBase = () => 3 * Math.pow(1.14, G.wave - 1);
 
 function save() {
   if (G.noSave) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, U, wave: G.wave, money: G.money, won: G.won, fin: G.finalPending, kills: G.kills, sold: G.sold })); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, U, wave: G.wave, money: G.money, won: G.won, fin: G.finalPending, kills: G.kills, sold: G.sold, ends: G.ends })); } catch (e) {}
 }
 function readSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 function applySave(s) {
   if (!s) return;
   for (const k in U) if (typeof s.U?.[k] === 'number') U[k] = s.U[k];
   if (s.v !== 2) { U.weapon = [0, 1, 2, 3, 5, 7, 9][U.weapon] ?? U.weapon; U.moves = [0, 1, 3][U.moves] ?? U.moves; } // older saves had fewer guns and abilities
-  G.wave = s.wave || 1; G.money = s.money || 0; G.won = !!s.won; G.finalPending = !!s.fin; G.kills = s.kills || 0; G.sold = s.sold || 0;
+  G.wave = s.wave || 1; G.money = s.money || 0; G.won = !!s.won; G.finalPending = !!s.fin; G.kills = s.kills || 0; G.sold = s.sold || 0; G.ends = s.ends || G.ends || {}; if (s.fin) U.free = 1;
 }
 
 /* ======================= RENDERER ======================= */
@@ -338,7 +340,7 @@ const HOLE = { x: 0, y: 3.5, z: HZ, r: 2.6 };            // a big hole in the ba
 const SHRED = { x: 0, z: 13.7, hot: 0, queue: [] };
 const CYAN = 0x3df2ff, BLUE = 0x1b7cff, COVER_H = 2.7;
 // raised surfaces: balconies, bridge, stairs, plus solid blocks (shredder and cover)
-const SURF = [
+let SURF = [
   { x0: -HX, x1: -34, z0: -HZ, z1: HZ, h: BAL_H }, { x0: 34, x1: HX, z0: -HZ, z1: HZ, h: BAL_H }, { x0: -34, x1: 34, z0: 16, z1: HZ, h: BAL_H },
   { x0: -34, x1: -12, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: -12, xh: -34 }, { x0: 12, x1: 34, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: 12, xh: 34 },
   { x0: -3.2, x1: 3.2, z0: 12, z1: 15.4, h: COVER_H, solid: true },
@@ -377,7 +379,7 @@ function coverT(ox, oy, oz, dx, dy, dz, range) { // how far a bullet gets before
   }
   return best;
 }
-const PILLARS = [[-20, -2, 1.0], [20, -2, 1.0], [-7, -23, 2.1], [7, -23, 2.1],
+let PILLARS = [[-20, -2, 1.0], [20, -2, 1.0], [-7, -23, 2.1], [7, -23, 2.1],
   [-33.6, -12, 0.45], [33.6, -12, 0.45], [-33.6, 3, 0.45], [33.6, 3, 0.45], [-22, 16.4, 0.45], [22, 16.4, 0.45], [-9.4, 16.4, 0.45], [9.4, 16.4, 0.45]];
 
 const matCache = {};
@@ -476,8 +478,9 @@ function makeBottle(kind, s = 1) { // a shiny squeeze bottle with a printed labe
 }
 
 /* ======================= WORLD ======================= */
-const anim = { covers: new T.Group(), rings: [], spin: [], bob: [], bars: [], stage: [], rollers: [], zoneShields: [], outerShields: [], signOpen: null, signLocked: null, sparkT: 2 };
+const anim = { doorL: null, doorR: null, covers: new T.Group(), rings: [], spin: [], bob: [], bars: [], stage: [], rollers: [], zoneShields: [], outerShields: [], signOpen: null, signLocked: null, sparkT: 2 };
 let envStage = 0;
+const worldStart = scene.children.length;
 (function buildWorld() {
   const neonB = glow(BLUE, 3), neonC = glow(CYAN, 2.4), deckM = std(0x121a2a, 0.3, 0.75), frameM = std(0x0a0f18, 0.4, 0.85), darkM = std(0x0e1522, 0.25, 0.9);
   // glossy tiled floor with glowing seams (it carries on past the shields into the closed-off wings)
@@ -644,11 +647,14 @@ let envStage = 0;
   sign(4.4, 0.95, neonText(512, 112, (g, w, h) => { txt(g, 'SELL', w / 2, h / 2 + 2, '900 92px Arial Black, Arial', '#3df2ff', 14); }, 1.9), HOLE.x, 6.6, HZ - 0.3, Math.PI);
   anim.signLocked = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  LOCKED', w / 2, h / 2, '900 86px Arial Black, Arial', '#ff2d5e', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
   anim.signOpen = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  OPEN', w / 2, h / 2, '900 86px Arial Black, Arial', '#3df2ff', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
-  // the locked exit, upstairs on the bridge
-  box(5.4, 5.2, 0.3, std(0x0c121d, 0.3, 0.9), 0, BAL_H + 2.6, HZ - 0.2); box(4.4, 4.5, 0.2, std(0x151f31, 0.25, 0.9), 0, BAL_H + 2.25, HZ - 0.3);
-  box(0.08, 4.5, 0.1, glow(0xff2d5e, 3), 0, BAL_H + 2.25, HZ - 0.42);
-  for (const s of [-1, 1]) box(0.1, 5.2, 0.1, glow(0xff2d5e, 3), s * 2.7, BAL_H + 2.6, HZ - 0.38);
-  sign(4.6, 0.9, neonText(512, 100, (g, w, h) => { txt(g, 'EXIT  LOCKED', w / 2, h / 2 + 2, '900 62px Arial Black, Arial', '#ff2d5e', 12); }, 2), 0, BAL_H + 5.8, HZ - 0.45, Math.PI);
+  // the exit, upstairs on the bridge: pay here to leave
+  box(5.6, 5.4, 0.3, std(0x0c121d, 0.3, 0.9), 0, BAL_H + 2.7, HZ - 0.2); box(4.4, 4.6, 0.05, glow(0xff1a1a, 2.6), 0, BAL_H + 2.3, HZ - 0.36);
+  anim.doorL = box(2.2, 4.6, 0.16, std(0x151f31, 0.25, 0.9), -1.1, BAL_H + 2.3, HZ - 0.46); anim.doorR = box(2.2, 4.6, 0.16, std(0x151f31, 0.25, 0.9), 1.1, BAL_H + 2.3, HZ - 0.46);
+  for (const [dr, sx] of [[anim.doorL, 0.48], [anim.doorR, -0.48]]) { const st = box(0.03, 1, 0.3, glow(0xff2d5e, 3), sx, 0, -0.3, dr); }
+  for (const s of [-1, 1]) box(0.1, 5.4, 0.1, glow(0xff2d5e, 3), s * 2.8, BAL_H + 2.7, HZ - 0.38);
+  sign(4.6, 0.9, neonText(512, 100, (g, w, h) => { txt(g, 'EXIT', w / 2, h / 2 + 2, '900 70px Arial Black, Arial', '#ff2d5e', 12); }, 2), 0, BAL_H + 5.95, HZ - 0.45, Math.PI);
+  sign(5.2, 0.7, neonText(1024, 130, (g, w, h) => { txt(g, 'PAY $200,000 TO LEAVE', w / 2, h / 2 + 2, '900 76px Arial Black, Arial', '#ffd23c', 10); }, 1.7), 0, BAL_H + 0.75, HZ - 3.2, Math.PI).rotation.x = -0.5;
+  box(0.5, 1.2, 0.5, std(0x0c121d, 0.3, 0.9), 3.4, BAL_H + 0.6, HZ - 1.2); box(0.42, 0.3, 0.06, glow(0xffd23c, 3), 3.4, BAL_H + 1.0, HZ - 1.46);
   // floating holo screens
   const lines = [['FACILITY 7', 'HOT DOG OUTPUT  99.7%', 'CANNING LINE  ONLINE'], ['WORKER STATUS', 'DEBT REMAINING', '$ 200,000'], ['CAUTION', 'LIVE PRODUCT', 'KEEP HANDS CLEAR'], ['SECTOR B', 'SEALED', 'AUTHORISED STAFF ONLY']];
   [[-22, 12, -HZ + 0.2, 0], [22, 12, -HZ + 0.2, 0], [-16, 4.6, -HZ + 0.2, 0], [26, 12.5, HZ - 0.2, Math.PI]].forEach(([x, y, z, ry], i) => {
@@ -689,6 +695,84 @@ let envStage = 0;
     g.visible = false; scene.add(g); anim.stage.push(g);
   }
 })();
+// everything built so far is the main facility; group it so other rooms can swap in
+const mainWorld = new T.Group();
+for (const o of scene.children.slice(worldStart)) mainWorld.add(o);
+scene.add(mainWorld);
+const SURF_MAIN = SURF, PILLARS_MAIN = PILLARS, SURF_BOSS = [], PILLARS_BOSS = [[-16, -12, 1.3], [16, -12, 1.3], [-16, 9, 1.3], [16, 9, 1.3], [-31, -2, 1.3], [31, -2, 1.3]];
+const neonMat = (w, h, draw, k = 1.7) => new T.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, color: new T.Color(k, k, k), fog: false });
+const glowTxt = (g, s, x, y, font, col, blur = 18) => { g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = blur; g.fillStyle = col; g.fillText(s, x, y); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = 0.75; g.fillText(s, x, y); g.globalAlpha = 1; };
+/* ---------- the red room behind the exit, where the Big Bun waits ---------- */
+const bossRoom = new T.Group(), room = {}; bossRoom.visible = false; scene.add(bossRoom);
+(function buildBossRoom() {
+  const R = bossRoom, redGlow = glow(0xff2a1a, 3), darkM = std(0x1a0808, 0.3, 0.85);
+  const tile = canvasTex(512, 512, (g, w) => { g.fillStyle = '#1c0808'; g.fillRect(0, 0, w, w); g.fillStyle = '#280b0b'; g.fillRect(14, 14, w - 28, w - 28); g.strokeStyle = '#0c0303'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, w - 10); });
+  const tg = canvasTex(512, 512, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); g.strokeStyle = '#fff'; g.lineWidth = 3; g.shadowColor = '#fff'; g.shadowBlur = 8; g.beginPath(); g.moveTo(0, 2); g.lineTo(w, 2); g.moveTo(2, 0); g.lineTo(2, w); g.stroke(); });
+  for (const t of [tile, tg]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(HX / 2, HZ / 2); }
+  const fl = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.4, metalness: 0.1, color: 0xff8a8a, emissiveMap: tg, emissive: new T.Color(0xff2a1a), emissiveIntensity: 1.3 }));
+  fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; R.add(fl);
+  const wt = canvasTex(256, 256, (g, w) => { g.fillStyle = '#7a1010'; g.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#8e1616' : '#6a0c0c'; g.fillRect(4, i * 64 + 4, w - 8, 56); } g.strokeStyle = '#2a0505'; g.lineWidth = 4; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } g.beginPath(); g.moveTo(2, 0); g.lineTo(2, w); g.stroke(); });
+  wt.wrapS = wt.wrapT = T.RepeatWrapping;
+  const wall = (len, x, z, ry) => { const t = wt.clone(); t.needsUpdate = true; t.repeat.set(len / 8, WALL_H / 8); const m = new T.Mesh(new T.PlaneGeometry(len, WALL_H), new T.MeshStandardMaterial({ map: t, roughness: 0.5, metalness: 0.3, emissive: new T.Color(0x4a0606), emissiveIntensity: 1 })); m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; R.add(m); };
+  wall(HX * 2, 0, -HZ, 0); wall(HX * 2, 0, HZ, Math.PI); wall(HZ * 2, -HX, 0, Math.PI / 2); wall(HZ * 2, HX, 0, -Math.PI / 2);
+  const cl = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), std(0x140404, 0.7, 0.3)); cl.rotation.x = Math.PI / 2; cl.position.y = WALL_H; R.add(cl);
+  for (let x = -36; x <= 36; x += 12) for (const z of [-14, 0, 14]) box(1, 0.14, 7, glow(0xff5a4a, 3), x, WALL_H - 0.1, z, R);
+  for (const s of [-1, 1]) {
+    box(HX * 2, 0.14, 0.08, redGlow, 0, 0.12, s * (HZ - 0.05), R); box(0.08, 0.14, HZ * 2, redGlow, s * (HX - 0.05), 0.12, 0, R);
+    box(HX * 2, 0.1, 0.08, redGlow, 0, 12, s * (HZ - 0.05), R); box(0.08, 0.1, HZ * 2, redGlow, s * (HX - 0.05), 12, 0, R);
+    for (const z of [-HZ + 0.3, HZ - 0.3]) box(0.3, WALL_H, 0.3, redGlow, s * (HX - 0.3), WALL_H / 2, z, R);
+  }
+  for (const [x, z, r] of PILLARS_BOSS) {
+    solid(mesh(GEO.cyl, darkM, x, WALL_H / 2, z, r * 0.9, WALL_H, r * 0.9, R));
+    for (const y of [1.2, 6, 11, 16]) { const t = new T.Mesh(new T.TorusGeometry(r * 0.95, 0.06, 8, 28), redGlow); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); R.add(t); }
+  }
+  box(6.4, 7.4, 0.3, darkM, 0, 3.7, HZ - 0.2, R); box(5.4, 6.6, 0.1, glow(0x1a0000, 1), 0, 3.3, HZ - 0.38, R);                      // the way you came in
+  box(8.2, 8.8, 0.4, darkM, 0, 4.4, -HZ + 0.2, R); box(6.4, 7.4, 0.05, glow(0xffffff, 3.4), 0, 3.7, -HZ + 0.44, R);                  // the way out, daylight behind it
+  room.exL = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), -1.6, 3.7, -HZ + 0.6, R); room.exR = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), 1.6, 3.7, -HZ + 0.6, R);
+  room.hole = mesh(GEO.body, glow(0xffc21a, 3), 0, 3.4, -HZ + 0.76, 0.55, 0.55, 0.2, R); room.hole.rotation.z = Math.PI / 2;
+  const sg = new T.Mesh(new T.PlaneGeometry(5, 1.2), neonMat(512, 120, (g, w, h) => { glowTxt(g, 'EXIT', w / 2, h / 2 + 2, '900 96px Arial Black, Arial', '#ffd23c', 14); }, 2)); sg.position.set(0, 9.6, -HZ + 0.5); R.add(sg);
+  room.beam = mesh(new T.CylinderGeometry(2.4, 2.4, 9, 40, 1, true), holoMat(0xffc21a, 0, 1.6), 0, 4.5, -HZ + 3, 1, 1, 1, R); room.beam.visible = false;
+})();
+// the hot dog key the Big Bun drops
+const keyObj = new T.Group(); keyObj.visible = false; scene.add(keyObj);
+{ const gold = glossy(0xffc21a, { emissive: new T.Color(0x7a5200) });
+  const sh = mesh(GEO.body, gold, 0, 0, 0, 0.5, 0.62, 0.5, keyObj); sh.rotation.z = Math.PI / 2;
+  const rg = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), gold); rg.position.x = -0.62; keyObj.add(rg);
+  for (const x of [0.2, 0.36]) box(0.08, 0.2, 0.08, gold, x, -0.22, 0, keyObj);
+  mesh(new T.CylinderGeometry(0.9, 0.9, 7, 32, 1, true), holoMat(0xffc21a, 0, 1.8), 0, 2.6, 0, 1, 1, 1, keyObj); }
+// you, seen from behind for the walk-out
+const hero = new T.Group(), heroLimbs = []; hero.visible = false; scene.add(hero);
+{ const suit = std(0x141c2c, 0.6, 0.2), blue = std(0x1257ff, 0.4, 0.15), dk = std(0x0b0f16, 0.4, 0.6);
+  mesh(GEO.body, suit, 0, 1.17, 0, 0.78, 0.62, 0.52, hero); box(0.36, 0.44, 0.18, std(0x1a2436, 0.3, 0.9), 0, 1.25, 0.2, hero);
+  const tk = mesh(GEO.cyl, new T.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.35, roughness: 0.05 }), 0, 1.3, 0.31, 0.09, 0.3, 0.09, hero);
+  for (const y of [1.13, 1.47]) { const t = new T.Mesh(new T.TorusGeometry(0.1, 0.012, 6, 20), glow(CYAN, 3)); t.rotation.x = Math.PI / 2; t.position.set(0, y, 0.31); hero.add(t); }
+  mesh(GEO.sphere, dk, 0, 1.84, 0, 0.17, 0.19, 0.18, hero); box(0.3, 0.03, 0.02, glow(CYAN, 3), 0, 1.84, 0.175, hero);
+  for (const s of [-1, 1]) {
+    const leg = new T.Group(); leg.position.set(s * 0.12, 0.8, 0); hero.add(leg); mesh(GEO.body, suit, 0, -0.38, 0, 0.4, 0.5, 0.4, leg); box(0.15, 0.1, 0.26, dk, 0, -0.76, -0.03, leg);
+    const arm = new T.Group(); arm.position.set(s * 0.31, 1.5, 0); hero.add(arm); mesh(GEO.body, suit, 0, -0.3, 0, 0.3, 0.42, 0.3, arm); mesh(GEO.sphere, blue, 0, -0.64, 0, 0.08, 0.09, 0.08, arm);
+    heroLimbs.push([leg, s * 0.6], [arm, -s * 0.45]);
+  } }
+// the dark office where the boss makes his offer
+const OFF_Y = -300, office = new T.Group(); office.visible = false; office.position.y = OFF_Y; scene.add(office);
+let paper = null;
+{ const B = (w, h, d, col, x, y, z, k = 1) => box(w, h, d, glow(col, k), x, y, z, office);
+  B(16, 9, 0.2, 0x04060a, 0, 3.4, -4.4); B(16, 0.2, 12, 0x030405, 0, -0.1, 0);
+  for (let i = 0; i < 10; i++) B(5.2, 0.1, 0.05, 0x5a78a8, 0, 2.0 + i * 0.26, -4.25, 1.2);            // light leaking through the blinds
+  B(3.6, 0.1, 1.8, 0x2a1a0e, 0, 0.95, -0.2); B(3.4, 0.9, 1.6, 0x140b06, 0, 0.45, -0.2);                // the desk
+  B(2.0, 2.6, 0.25, 0x010101, 0, 1.9, -2.7); B(1.6, 1.4, 0.55, 0x000000, 0, 1.75, -2.0);               // chair and a shape in it
+  mesh(GEO.sphere, glow(0x000000, 1), 0, 2.78, -2.0, 0.34, 0.4, 0.34, office);
+  mesh(GEO.cyl, glow(0x000000, 1), 0, 3.06, -2.0, 0.6, 0.05, 0.6, office); mesh(GEO.cyl, glow(0x000000, 1), 0, 3.22, -2.0, 0.34, 0.3, 0.34, office);
+  for (const s of [-1, 1]) B(0.3, 0.16, 1.1, 0x000000, s * 0.62, 1.08, -1.35);
+  B(0.05, 0.55, 0.05, 0x0a0a0a, 1.3, 1.27, -0.5); mesh(GEO.cone, glow(0x202020, 1), 1.15, 1.6, -0.5, 0.22, 0.24, 0.22, office);
+  const pool = new T.Mesh(new T.CircleGeometry(0.75, 32), new T.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(0.55, 1.012, -0.25); office.add(pool);
+  paper = B(0.5, 0.012, 0.68, 0xf2ecd8, 0, 1.02, -0.9, 1.15);
+  for (let i = 0; i < 6; i++) box(0.7, 1.2, 0.03, glow(0x4a4a4a, 1), 0, 2, -0.3 + i * 0.1, paper); }
+function setLevel(lv) {
+  G.level = lv; mainWorld.visible = lv === 'main'; bossRoom.visible = lv === 'boss';
+  SURF = lv === 'main' ? SURF_MAIN : SURF_BOSS; PILLARS = lv === 'main' ? PILLARS_MAIN : PILLARS_BOSS;
+  anim.doorL.position.x = -1.1; anim.doorR.position.x = 1.1; room.exL.position.x = -1.6; room.exR.position.x = 1.6; room.hole.visible = true; room.beam.visible = false;
+  if (lv === 'main') applyStage(); else { scene.fog.density = 0.006; scene.fog.color.setRGB(0.06, 0.008, 0.008); }
+}
 function applyStage() {
   envStage = clamp(Math.floor((G.wave - 1) / 10), 0, 5);
   anim.stage.forEach((g, i) => { g.visible = i <= envStage; });
@@ -721,7 +805,7 @@ function sellCan(i) {
   puff(c.x, c.y, c.z - 0.4, c.gold ? 0xffc81f : CYAN, 3, 3, 0.5, 0.1, -4);
   cans[i] = cans[cans.length - 1]; cans.pop();
 }
-const shieldUp = () => G.state === 'play' && !G.inBreak;
+const shieldUp = () => G.state === 'play' && !G.inBreak && G.level === 'main';
 function suckToward(c, vr, room) { // returns true once the thing reaches the nozzle
   if (c.noGrab > 0) return false;
   const dx = P.x - c.x, dy = P.y + 1 - c.y, dz = P.z - c.z, d = Math.hypot(dx, dy, dz);
@@ -798,9 +882,9 @@ function updateParts(dt) {
 }
 const tracers = [];
 for (let i = 0; i < 14; i++) { const m = new T.Mesh(GEO.box, glow(0xffffff, 5)); m.visible = false; m.life = 0; scene.add(m); tracers.push(m); }
-function tracer(a, b, col) {
+function tracer(a, b, col, w = 0.03, k = 5) {
   const m = tracers.find(t => t.life <= 0) || tracers[0];
-  m.material.color.set(col).multiplyScalar(5); m.position.copy(a).lerp(b, 0.5); m.lookAt(b); m.scale.set(0.03, 0.03, Math.max(0.1, a.distanceTo(b))); m.life = 0.07; m.visible = true;
+  m.material.color.set(col).multiplyScalar(k); m.position.copy(a).lerp(b, 0.5); m.lookAt(b); m.scale.set(w, w, Math.max(0.1, a.distanceTo(b))); m.life = k < 3 ? 0.1 : 0.07; m.visible = true;
 }
 const blobTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const blobGeo = new T.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
@@ -814,22 +898,76 @@ Object.assign(SFX, {
   power() { tone('sawtooth', 220, 55, 0.9, 0.18); },
 });
 
+/* ---------- wet sauce drops (lit and glossy, unlike the glowing sparks) ---------- */
+const DN = isTouch ? 140 : 300;
+const dropMesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: 0.1, metalness: 0 }), DN);
+dropMesh.frustumCulled = false; scene.add(dropMesh);
+const drops = []; let dIdx = 0;
+for (let i = 0; i < DN; i++) { drops.push({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0.1, grav: 0, col: 0, mark: 0 }); dropMesh.setColorAt(i, WHITE); }
+function drop(x, y, z, vx, vy, vz, col, life, size, grav, mark) {
+  const p = drops[dIdx]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.size = size; p.grav = grav; p.col = col; p.mark = mark || 0;
+  dropMesh.setColorAt(dIdx, tmpCol.set(col)); dropMesh.instanceColor.needsUpdate = true; dIdx = (dIdx + 1) % DN;
+}
+function updateDrops(dt) {
+  for (let i = 0; i < DN; i++) {
+    const p = drops[i];
+    if (p.life > 0) {
+      p.life -= dt; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.6 && p.vy < 0 && p.y <= groundAt(p.x, p.z, p.y + 0.3) + 0.03) { p.life = 0; if (Math.random() < p.mark) splat(p.x, p.y, p.z, p.size * rand(5, 9), p.col); }
+      const st = 1 + Math.min(1.2, Math.abs(p.vy) * 0.08);
+      dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(p.size / Math.sqrt(st), p.size * st, p.size / Math.sqrt(st));
+    } else { dummy.position.set(0, -50, 0); dummy.scale.setScalar(0.0001); }
+    dummy.updateMatrix(); dropMesh.setMatrixAt(i, dummy.matrix);
+  }
+  dropMesh.instanceMatrix.needsUpdate = true;
+}
+/* ---------- chunks knocked off the hot dogs ---------- */
+const CHUNK_MAX = isTouch ? 70 : 180, MEAT = 0xf0a090;
+const chunkMesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: 0.55, metalness: 0, flatShading: true }), CHUNK_MAX);
+chunkMesh.frustumCulled = false; chunkMesh.count = 0; chunkMesh.castShadow = true; scene.add(chunkMesh);
+for (let i = 0; i < CHUNK_MAX; i++) chunkMesh.setColorAt(i, WHITE);
+const chunks = [];
+function chunk(x, y, z, col, n, spd = 4, size = 1) {
+  for (let k = 0; k < n; k++) {
+    if (chunks.length >= CHUNK_MAX) chunks.shift();
+    chunks.push({ x, y, z, vx: rand(-spd, spd), vy: rand(2, spd + 3), vz: rand(-spd, spd), s: rand(0.035, 0.075) * size, rx: rand(6), rz: rand(6), w: rand(-12, 12), life: rand(9, 15), col: new T.Color(k % 2 ? MEAT : col), rest: false });
+  }
+}
+function updateChunks(dt) {
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const c = chunks[i]; c.life -= dt;
+    if (c.life <= 0) { chunks.splice(i, 1); continue; }
+    if (c.rest) continue;
+    c.vy -= 20 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.w * dt; c.rz += c.w * 0.6 * dt;
+    c.x = clamp(c.x, -HX + 0.2, HX - 0.2); c.z = clamp(c.z, -HZ + 0.2, HZ - 0.2);
+    const gy = groundAt(c.x, c.z, c.y + 0.3) + c.s * 0.7;
+    if (c.y < gy) { c.y = gy; c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6; c.w *= 0.5; if (Math.abs(c.vy) < 1.2) { c.rest = true; if (Math.random() < 0.3) splat(c.x, c.y, c.z, rand(0.4, 0.8), 0xb00a12); } }
+  }
+  chunkMesh.count = chunks.length;
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i], k = Math.min(1, c.life);
+    dummy.position.set(c.x, c.y, c.z); dummy.rotation.set(c.rx, 0, c.rz); dummy.scale.set(c.s * k, c.s * 0.7 * k, c.s * 1.2 * k); dummy.updateMatrix();
+    chunkMesh.setMatrixAt(i, dummy.matrix); chunkMesh.setColorAt(i, c.col);
+  }
+  chunkMesh.instanceMatrix.needsUpdate = true; chunkMesh.instanceColor.needsUpdate = true;
+}
 /* ---------- sauce splatter (hot dog blood) ---------- */
 const SPLAT_MAX = isTouch ? 70 : 150;
 const splatTex = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { const a = rand(6.28), r = i < 5 ? rand(0, 14) : rand(18, 54), s = i < 5 ? rand(15, 25) : rand(3, 9); g.beginPath(); g.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, s, 0, 7); g.fill(); } });
-const splatMesh = new T.InstancedMesh(blobGeo, new T.MeshBasicMaterial({ map: splatTex, transparent: true, depthWrite: false, alphaTest: 0.1 }), SPLAT_MAX);
+const splatMesh = new T.InstancedMesh(blobGeo, new T.MeshBasicMaterial({ map: splatTex, transparent: true, depthWrite: false, alphaTest: 0.1, side: T.DoubleSide }), SPLAT_MAX);
 splatMesh.frustumCulled = false; splatMesh.count = 0; scene.add(splatMesh);
 for (let i = 0; i < SPLAT_MAX; i++) splatMesh.setColorAt(i, WHITE);
 let splatN = 0;
-function splat(x, y, z, size, col) {
+function splat(x, y, z, size, col, wall) { // on the floor, or on a back/front wall when wall is true
   const i = splatN++ % SPLAT_MAX;
-  dummy.position.set(x, groundAt(x, z, y) + 0.016 + (i % 25) * 0.0005, z); dummy.rotation.set(0, rand(6.28), 0); dummy.scale.set(size, 1, size); dummy.updateMatrix();
+  if (wall) { dummy.position.set(x, y, z); dummy.rotation.set(Math.PI / 2, rand(6.28), 0); }
+  else { dummy.position.set(x, groundAt(x, z, y) + 0.016 + (i % 25) * 0.0005, z); dummy.rotation.set(0, rand(6.28), 0); } dummy.scale.set(size, 1, size); dummy.updateMatrix();
   splatMesh.setMatrixAt(i, dummy.matrix); splatMesh.setColorAt(i, tmpCol.set(col)); splatMesh.count = Math.min(splatN, SPLAT_MAX);
   splatMesh.instanceMatrix.needsUpdate = true; splatMesh.instanceColor.needsUpdate = true;
 }
 function bleed(d, n, big) { // ketchup mostly, with the odd squirt of mustard
   const col = Math.random() < 0.8 ? 0xb00a12 : 0xd9a400, cy = d.y + d.off + 0.8 * d.sc;
-  for (let k = 0; k < n; k++) spark(d.x + rand(-0.2, 0.2), cy + rand(-0.3, 0.3), d.z + rand(-0.2, 0.2), rand(-3.5, 3.5), rand(1, 6.5), rand(-3.5, 3.5), col, rand(0.4, 0.9), big ? 0.13 : 0.08, 16);
+  for (let k = 0; k < n; k++) drop(d.x + rand(-0.2, 0.2), cy + rand(-0.3, 0.3), d.z + rand(-0.2, 0.2), rand(-3.5, 3.5), rand(1, 6.5), rand(-3.5, 3.5), col, rand(0.6, 1.3), big ? 0.06 : 0.04, 16, 0.15);
   if (big) splat(d.x + rand(-0.5, 0.5), d.y, d.z + rand(-0.5, 0.5), rand(1.8, 3.2) * Math.min(d.sc, 2.5), col);
 }
 /* ---------- hot dog types ---------- */
@@ -914,7 +1052,7 @@ function makeDogMesh(def, kind, tier) {
     for (const s of [-1, 1]) {
       const bun = new T.Mesh(GEO.body, std(0xd9a55a, 0.55, 0)); bun.scale.set(0.9, 1.02, 1.5); bun.position.set(s * 0.36, 0.72, -0.08); bun.castShadow = true; g.add(bun);
       mesh(GEO.cyl, std(0x1a2436, 0.2, 0.95), s * 0.95, 0.95, 0.1, 0.22, 0.6, 0.22, g);
-      const b = makeBottle(s < 0 ? 'k' : 'm', 4.2); b.position.set(s * 0.95, 1.24, 0.1); g.add(b);
+      const b = makeBottle(s < 0 ? 'k' : 'm', 4.2); b.position.set(s * 0.95, 1.24, 0.1); g.add(b); (g.userData.bottles = g.userData.bottles || []).push(b);
       const nz = mesh(GEO.cylLo, std(0xdfe6ee, 0.12, 1), s * 0.95, 1.05, 0.38, 0.07, 0.4, 0.07, g); nz.rotation.x = Math.PI / 2;
       mesh(GEO.sphere, glow(s < 0 ? 0xff2a1a : 0xffc21a, 3), s * 0.95, 1.05, 0.6, 0.05, 0.05, 0.05, g);
     }
@@ -931,14 +1069,26 @@ function spawnDog(type, opt = {}) {
     val: Math.max(1, Math.round(3 * (1 + 0.25 * (G.wave - 1)) * def.val)) };
   d.maxHp = d.hp;
   if (opt.at) { d.x = opt.at.x + rand(-2, 2); d.z = opt.at.z + rand(-2, 2); d.y = opt.at.y; d.state = 'walk'; puff(d.x, d.y + 1, d.z, 0xffffff, 6, 3, 0.4, 0.15); }
-  else if (opt.kind) { d.state = 'rise'; d.rise = 0; d.riseDur = 1.6; d.x = 0; d.z = -3; d.y = -d.h - 0.6; d.spin = false; SFX.rumble(); }
+  else if (opt.kind) { d.state = 'rise'; d.rise = 0; d.riseDur = 1.6; d.x = 0; d.z = G.level === 'boss' ? -8 : -3; d.y = -d.h - 0.6; d.spin = false; SFX.rumble(); }
   else { d.state = 'tube'; d.x = TUBE.x + rand(-1, 1); d.y = TUBE.y + rand(-1.2, 0.5); d.z = -HZ + 0.6; d.vz = rand(8, 12); }
   g.scale.setScalar(sc); g.position.set(d.x, d.y, d.z); scene.add(g); dogs.push(d);
   return d;
 }
-function damageDog(d, amt) {
+const v3 = new T.Vector3();
+const WOUND = merge([[GEO.ball, M4(0, 0, 0, 0.1, 0.1, 0.03), MEAT], [GEO.ball, M4(0.005, -0.005, 0.012, 0.066, 0.07, 0.03), 0x7a1414], [GEO.ball, M4(0.07, 0.05, 0, 0.035, 0.03, 0.02), MEAT], [GEO.ball, M4(-0.06, -0.06, 0, 0.03, 0.035, 0.02), MEAT], [GEO.ball, M4(-0.01, 0.01, 0.022, 0.03, 0.03, 0.02), 0x3a0808]]);
+const woundMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+function wound(d, hx, hy, hz) { // leave a bite-sized dent where the hit landed and knock a chunk loose
+  if (G.time - (d.lastW || -1) < 0.1) return; d.lastW = G.time;
+  if (hx === undefined) { const dx = P.x - d.x, dz = P.z - d.z, l = Math.hypot(dx, dz) || 1; hx = d.x + dx / l * d.r; hz = d.z + dz / l * d.r; hy = d.y + d.off + rand(0.4, 1.3) * d.sc; }
+  chunk(hx, hy, hz, d.def.color, 2, 3.5, Math.min(1.3, d.sc));
+  if ((d.wounds || 0) >= (d.boss ? 18 : 7)) return; d.wounds = (d.wounds || 0) + 1;
+  d.g.updateMatrixWorld(); v3.set(hx, hy, hz); d.g.worldToLocal(v3);
+  const lift = d.def.lift || 0, a = Math.atan2(v3.x, v3.z) + rand(-0.25, 0.25), m = new T.Mesh(WOUND, woundMat), s = rand(0.8, 1.5);
+  m.position.set(Math.sin(a) * 0.3, clamp(v3.y, 0.25 + lift, 1.3 + lift), Math.cos(a) * 0.3); m.rotation.set(0, a, rand(6.28)); m.scale.set(s, s, 1); d.g.add(m);
+}
+function damageDog(d, amt, hx, hy, hz) {
   if (d.hp <= 0) return;
-  d.hp -= amt; d.flash = 0.08; d.mat.emissive.setRGB(1.5, 1.5, 1.5); bleed(d, d.boss ? 4 : 3, Math.random() < 0.12);
+  d.hp -= amt; d.flash = 0.08; d.mat.emissive.setRGB(1.5, 1.5, 1.5); bleed(d, d.boss ? 4 : 3, Math.random() < 0.12); wound(d, hx, hy, hz);
   if (d.hp <= 0) killDog(d);
 }
 /* ---------- ragdolls: dead hot dogs flop over and wait to be sucked up ---------- */
@@ -960,10 +1110,10 @@ function killDog(d) {
   G.kills++; SFX.scream();
   const mm = moneyMult(), dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, cy = d.y + d.off + 0.75 * d.sc;
   puff(d.x, cy, d.z, d.def.color, d.boss ? 40 : 5, d.boss ? 9 : 3, 0.5, d.boss ? 0.45 : 0.12);
-  bleed(d, d.boss ? 50 : 14, true); if (d.boss) for (let k = 0; k < 6; k++) splat(d.x + rand(-4, 4), d.y, d.z + rand(-4, 4), rand(3, 6), k % 3 ? 0xb00a12 : 0xd9a400);
+  bleed(d, d.boss ? 50 : 14, true); chunk(d.x, cy, d.z, d.def.color, d.boss ? 30 : 7, d.boss ? 9 : 5, Math.min(1.5, d.sc)); if (d.boss) for (let k = 0; k < 6; k++) splat(d.x + rand(-4, 4), d.y, d.z + rand(-4, 4), rand(3, 6), k % 3 ? 0xb00a12 : 0xd9a400);
   if (d.boss) { // bosses burst into a pile of golden franks
     SFX.roar(); SFX.boom();
-    for (let k = 0, n = d.boss === 'final' ? 30 : 16; k < n; k++) spawnCorpse(d.x + rand(-1, 1), cy + rand(2), d.z + rand(-1, 1), rand(-7, 7), rand(5, 12), rand(-7, 7), 0.8, 0, Math.round(d.val * 8 * mm), true);
+    if (d.boss === 'final') G.keyPos = { x: d.x, z: d.z }; else for (let k = 0, n = 16; k < n; k++) spawnCorpse(d.x + rand(-1, 1), cy + rand(2), d.z + rand(-1, 1), rand(-7, 7), rand(5, 12), rand(-7, 7), 0.8, 0, Math.round(d.val * 8 * mm), true);
   } else spawnCorpse(d.x, cy, d.z, dx / l * rand(3, 6) + rand(-1, 1), rand(4, 7), dz / l * rand(3, 6) + rand(-1, 1), Math.min(d.sc, 1.5), d.def.color, Math.max(1, Math.round(d.val * mm)), false);
 }
 function updateCorpses(dt) {
@@ -1096,14 +1246,25 @@ function updateDogs(dt) {
 }
 /* ---------- enemy fire ---------- */
 const shots = [], shotPool = [];
+const SHOT = { k: { col: 0xb00a12, g: 0, mat: glossy(0xc8141a, { emissive: new T.Color(0x3a0204) }) }, m: { col: 0xd9a400, g: 5, mat: glossy(0xffc21a, { emissive: new T.Color(0x3a2a00) }) },
+  r: { col: 0x3f8a2a, g: 5, mat: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new T.Color(0x0a1a06) }) }, b: { col: 0x9fe8ff, g: 0, mat: glow(0x9fe8ff, 2.4) } };
+const relishGeo = (() => { // a lumpy ball of chopped pickle
+  const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position, c = [], col = new T.Color(), v = new T.Vector3(), lump = {};
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const key = v.x.toFixed(2) + v.y.toFixed(2) + v.z.toFixed(2), k = lump[key] || (lump[key] = [rand(0.78, 1.18), Math.random()]);
+    v.multiplyScalar(k[0]); p.setXYZ(i, v.x, v.y, v.z); col.set(k[1] < 0.12 ? 0xe8e0b0 : k[1] < 0.2 ? 0xb8281a : k[1] < 0.6 ? 0x3f8a2a : 0x2a6a1e); c.push(col.r, col.g, col.b);
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+})();
 function shoot(from, col, dmg, speed, yawOff, size) {
-  let m = shotPool.pop();
-  if (!m) { m = new T.Mesh(GEO.sphere, glow(col, 2.2)); scene.add(m); }
-  m.material.color.set(col).multiplyScalar(2.2); m.scale.setScalar(size); m.visible = true;
+  const kind = col === 0x39d353 ? 'r' : col === 0xffc21a ? 'm' : col === 0x9fe8ff ? 'b' : 'k', K = SHOT[kind];
+  let m = shotPool.find(q => q.userData.kind === kind);
+  if (m) shotPool.splice(shotPool.indexOf(m), 1); else { m = new T.Mesh(kind === 'r' ? relishGeo : GEO.sphere, K.mat); m.userData.kind = kind; scene.add(m); }
+  m.visible = true;
   let dx = P.x - from.x, dy = P.y + 1.2 - from.y, dz = P.z - from.z; const l = Math.hypot(dx, dy, dz) || 1;
   dx /= l; dy /= l; dz /= l;
   if (yawOff) { const c = Math.cos(yawOff), s = Math.sin(yawOff), nx = dx * c - dz * s; dz = dx * s + dz * c; dx = nx; }
-  shots.push({ mesh: m, x: from.x, y: from.y, z: from.z, vx: dx * speed, vy: dy * speed, vz: dz * speed, dmg, life: 7, col, size });
+  shots.push({ mesh: m, kind, g: K.g, x: from.x, y: from.y, z: from.z, vx: dx * speed, vy: dy * speed + 0.5 * K.g * l / speed, vz: dz * speed, dmg, life: 7, col: K.col, size, tr: 0, t: rand(6) });
 }
 function dogGun(d, dt, dist) {
   const k = d.def.gun;
@@ -1146,13 +1307,28 @@ function bossBrain(d, dt) {
 }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i];
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt; s.mesh.position.set(s.x, s.y, s.z);
-    let dead = s.life <= 0 || s.y < 0 || Math.abs(s.x) > HX || Math.abs(s.z) > HZ;
+    const s = shots[i], m = s.mesh, wet = s.kind === 'k' || s.kind === 'm';
+    s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt; s.t += dt * 22;
+    m.position.set(s.x, s.y, s.z);
+    if (wet) { const w = Math.sin(s.t) * 0.14, st = s.kind === 'm' ? 2.1 : 1.6; v1.set(s.x + s.vx, s.y + s.vy, s.z + s.vz); m.lookAt(v1); m.scale.set(s.size * (1 - w), s.size * (1 + w), s.size * st); }   // a stretched, wobbling glob
+    else if (s.kind === 'r') { m.rotation.x += dt * 5; m.rotation.z += dt * 3; m.scale.setScalar(s.size); } else m.scale.setScalar(s.size);
+    if (wet && (s.tr -= dt) <= 0) { s.tr = s.kind === 'm' ? 0.035 : 0.06; drop(s.x, s.y, s.z, s.vx * 0.2 + rand(-0.5, 0.5), s.vy * 0.2, s.vz * 0.2 + rand(-0.5, 0.5), s.col, 0.9, s.size * rand(0.2, 0.4), 12, 0.25); }
+    const floor = s.y < 0.12, zwall = Math.abs(s.z) > HZ - 0.2;
+    let dead = s.life <= 0 || floor || zwall || Math.abs(s.x) > HX, mark = floor || zwall;
     if (!dead) for (const sf of SURF) if (sf.solid && live(sf) && s.y < sf.h && inSurf(sf, s.x, s.z, s.size * 0.5)) { dead = true; break; }   // cover stops it
     if (!dead) for (const [px, pz, pr] of PILLARS) if (pr < 1.5 && (pr > 0.6 || s.y < BAL_H) && Math.hypot(s.x - px, s.z - pz) < pr) { dead = true; break; }
-    if (!dead && Math.hypot(s.x - P.x, s.y - (P.y + 1), s.z - P.z) < 0.75 + s.size * 0.5) { hurtPlayer(s.dmg); dead = true; }
-    if (dead) { puff(s.x, Math.max(0.1, s.y), s.z, s.col, 4, 3, 0.3, 0.1); s.mesh.visible = false; shotPool.push(s.mesh); shots.splice(i, 1); }
+    if (!dead && Math.hypot(s.x - P.x, s.y - (P.y + 1), s.z - P.z) < 0.75 + s.size * 0.5) { hurtPlayer(s.dmg); dead = true; mark = false; }
+    if (dead) {
+      if (s.kind === 'b') puff(s.x, Math.max(0.1, s.y), s.z, s.col, 4, 3, 0.3, 0.1);
+      else { // sauce bursts and leaves a mark
+        const big = s.kind === 'm' ? 1.5 : 1;
+        for (let k = 0, n = s.kind === 'm' ? 10 : 6; k < n; k++) drop(s.x, Math.max(0.1, s.y), s.z, rand(-3, 3), rand(0.5, 5), rand(-3, 3), s.col, 1, s.size * rand(0.25, 0.45), 14, 0.3);
+        if (s.kind === 'r') chunk(s.x, Math.max(0.2, s.y), s.z, 0x3f8a2a, 4, 3, 1.2);
+        if (mark) { if (floor) splat(s.x, 0, s.z, s.size * 5 * big, s.col); else splat(s.x, s.y, Math.sign(s.z) * (HZ - 0.07), s.size * 6 * big, s.col, true); }
+        if (Math.random() < 0.3) SFX.splat();
+      }
+      m.visible = false; shotPool.push(m); shots.splice(i, 1);
+    }
   }
 }
 
@@ -1211,7 +1387,20 @@ function buildVM() {
   const ring = (r, t, m, x, y, z) => { const o = new T.Mesh(new T.TorusGeometry(r, t, 8, 24), m); o.position.set(x, y, z); tool.add(o); return o; };
   const hold = holdPose;
   const lhand = (x, y, z) => { vm.add(L); hold(L, x, y, z); hands.Lx = x; hands.Ly = y; hands.Lz = z; };
-  const bottle = (kind, y, z) => { const bt = makeBottle(kind, 0.9); bt.position.set(0, y, z); bt.rotation.x = -0.12; vm.add(bt); hands.bottle = bt; hands.by = y; hands.bz = z; };
+  const bottle = (kind, y, z) => { // the big sauce bottle, plus the hardware that every bottle gun shares
+    const bt = makeBottle(kind, 1.2); bt.position.set(0, y, z); bt.rotation.x = -0.12; vm.add(bt); hands.bottle = bt; hands.by = y; hands.bz = z; hands.kind = kind;
+    const sauceM = glossy(BOTTLE[kind][0]), rubber = std(0x0a0c10, 0.7, 0.1);
+    const cl = ring(0.052, 0.008, steel, 0, y + 0.012, z); cl.rotation.x = Math.PI / 2; b(0.02, 0.02, 0.03, chrome, 0.058, y + 0.012, z); b(0.012, 0.03, 0.012, steel, 0.066, y + 0.02, z);   // clamp + latch
+    const hose = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.04, y + 0.03, z - 0.02), new T.Vector3(0.062, y - 0.01, z - 0.09), new T.Vector3(0.04, 0.1, z - 0.17), new T.Vector3(0.022, 0.097, z - 0.22)]), 14, 0.007, 6), sauceM); tool.add(hose);
+    const hose2 = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.04, y + 0.02, z + 0.02), new T.Vector3(-0.06, 0.06, z + 0.06), new T.Vector3(-0.03, 0.03, z + 0.09)]), 10, 0.006, 6), rubber); tool.add(hose2);
+    for (const sx of [-1, 1]) for (const bz of [-0.01, -0.09, -0.17]) { const bo = mesh(GEO.cylLo, chrome, sx * 0.028, 0.085, z + bz, 0.007, 0.008, 0.007, tool); bo.rotation.z = Math.PI / 2; }   // bolts
+    b(0.006, 0.03, 0.08, glow(BOTTLE[kind][0], 2.2), -0.03, 0.09, z - 0.08);                                                                                    // sauce level window
+    for (let i = 0; i < 5; i++) b(0.03, 0.007, 0.01, metal, 0, 0.127, z - 0.1 - i * 0.022);                                                                    // top rail
+    b(0.008, 0.032, 0.012, chrome, 0, 0.042, -0.04).rotation.x = -0.3;                                                                                           // trigger
+    const tg = new T.Mesh(new T.TorusGeometry(0.03, 0.004, 6, 14, Math.PI), steel); tg.rotation.set(0, Math.PI / 2, Math.PI); tg.position.set(0, 0.056, -0.045); tool.add(tg);
+    for (let i = 0; i < 4; i++) b(0.04, 0.006, 0.052, rubber, 0, -0.035 + i * 0.022, 0.004 + i * 0.004).rotation.x = 0.2;                                       // grip ridges
+    b(0.014, 0.014, 0.05, chrome, 0.03, 0.11, z + 0.07); b(0.01, 0.02, 0.01, glow(0xff2d5e, 3), 0.03, 0.125, z + 0.09);                                         // charging handle + light
+  };
   if (w === 'fists') { vm.add(L); R.rotation.set(0.3, 0.12, -0.35); L.position.set(-0.6, 0, 0.02); L.rotation.set(0.3, -0.12, 0.35); }
   if (w === 'fork') { // giant chrome fork
     hold(R, 0, 0, 0); tool.rotation.x = -0.75;
@@ -1361,7 +1550,7 @@ function updatePlayer(dt) {
     if (p < 1) {
       if (p < 0.15) { grip = p / 0.15; }
       else if (p < 0.42) { const t = (p - 0.15) / 0.27; grip = 1; ox = -0.3 * t; oy = 0.1 * Math.sin(t * 3.1) - 0.5 * t * t; oz = 0.12 * t; }
-      else if (p < 0.55) { grip = 1; ox = -0.3; oy = -0.5; oz = 0.12; }
+      else if (p < 0.55) { grip = 1; ox = -0.3; oy = -0.5; oz = 0.12; if (!P.tossed) { P.tossed = true; tossBottle(); } }
       else if (p < 0.85) { const t = (p - 0.55) / 0.3, e = 1 - (1 - t) * (1 - t); grip = 1; ox = -0.3 * (1 - e); oy = lerp(-0.5, 0.07, e); oz = 0.12 * (1 - e); }
       else { const t = (p - 0.85) / 0.15; grip = 1 - t; oy = 0.07 * (1 - t); }
     }
@@ -1375,10 +1564,26 @@ function updatePlayer(dt) {
   }
   camera.updateMatrixWorld(true);
 }
+const junk = []; // empty bottles thrown away on reload
+function tossBottle() {
+  const g = makeBottle(hands.kind, 1.2); hands.bottle.getWorldPosition(g.position); scene.add(g);
+  const c = Math.cos(P.yaw), sn = Math.sin(P.yaw);
+  junk.push({ g, vx: -c * 2.6 + rand(-0.5, 0.5), vy: 1.2, vz: sn * 2.6 + rand(-0.5, 0.5), life: 4, w: rand(4, 9), rest: false });
+}
+function updateJunk(dt) {
+  for (let i = junk.length - 1; i >= 0; i--) {
+    const j = junk[i], p = j.g.position; j.life -= dt;
+    if (j.life <= 0) { scene.remove(j.g); junk.splice(i, 1); continue; }
+    if (j.rest) continue;
+    j.vy -= 18 * dt; p.x += j.vx * dt; p.y += j.vy * dt; p.z += j.vz * dt; j.g.rotation.x += j.w * dt; j.g.rotation.z += j.w * 0.5 * dt;
+    const gy = groundAt(p.x, p.z, p.y + 0.3) + 0.05;
+    if (p.y < gy) { p.y = gy; j.vy = -j.vy * 0.3; j.vx *= 0.5; j.vz *= 0.5; if (Math.abs(j.vy) < 1) { j.rest = true; j.g.rotation.set(Math.PI / 2, 0, rand(6.28)); } }
+  }
+}
 function startReload() {
   const W = WEAPONS[P.wsel];
   if (!W.mag || P.reload > 0 || P.ammo >= W.mag) return;
-  P.reload = P.reloadMax = W.reload * Math.pow(0.8, U.reload); SFX.reload();
+  P.reload = P.reloadMax = W.reload * Math.pow(0.8, U.reload); P.tossed = false; SFX.reload();
 }
 function rayDogs(ox, oy, oz, dx, dy, dz, range, assist) {
   let best = null, bt = range; const h2 = dx * dx + dz * dz;
@@ -1455,8 +1660,12 @@ function updateFire(dt) {
       const reach = coverT(ox, oy, oz, dx, dy, dz, W.range), hits = rayDogsAll(ox, oy, oz, dx, dy, dz, reach, assist).slice(0, W.pierce || 1);
       const t = hits.length && !W.pierce ? hits[0].t : Math.min(reach, 60);
       v2.set(ox + dx * t, oy + dy * t, oz + dz * t);
-      if (k < 3) tracer(v1, v2, W.col);
-      for (const h of hits) { puff(ox + dx * h.t, oy + dy * h.t, oz + dz * h.t, W.col, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); }
+      if (k < 3) tracer(v1, v2, W.sauce || W.col, W.sauce ? 0.055 : 0.03, W.sauce ? 1.5 : 5);
+      for (const h of hits) { const qx = ox + dx * h.t, qy = oy + dy * h.t, qz = oz + dz * h.t; if (!W.sauce) puff(qx, qy, qz, W.col, 3, 2, 0.25, 0.08); damageDog(h.d, dmg, qx, qy, qz); }
+      if (W.sauce) { // real sauce: a wet squirt that drips and leaves a mark where it lands
+        for (let q = 0; q < 2; q++) { const f = rand(0.15, 0.95); drop(v1.x + (v2.x - v1.x) * f, v1.y + (v2.y - v1.y) * f, v1.z + (v2.z - v1.z) * f, dx * 6 + rand(-1, 1), dy * 6 + rand(-1, 1), dz * 6 + rand(-1, 1), W.sauce, 1.2, 0.05, 14, 0.5); }
+        if (!hits.length) { if (v2.y < 0.35) splat(v2.x, 0, v2.z, rand(0.7, 1.3), W.sauce); else if (Math.abs(v2.z) > HZ - 0.4) splat(v2.x, v2.y, Math.sign(v2.z) * (HZ - 0.07), rand(0.8, 1.5), W.sauce, true); for (let q = 0; q < 4; q++) drop(v2.x, v2.y, v2.z, rand(-2, 2), rand(0, 3), rand(-2, 2), W.sauce, 1, 0.05, 14, 0.3); }
+      }
       if (!hits.length && reach < W.range) puff(v2.x, v2.y, v2.z, W.col, 2, 1.5, 0.2, 0.06);
     }
     if (P.ammo <= 0) startReload();
@@ -1538,6 +1747,7 @@ function startCine(d) {
   input.fireM = input.grabM = false;
 }
 function updateCine(dt) {
+  if (G.cine.kind) { CINES[G.cine.kind](G.cine, dt); return; }
   const c = G.cine, d = c.d; c.t += dt;
   const rising = c.t < d.riseDur, a = Math.atan2(P.x - d.x, P.z - d.z) + 0.55 - c.t * 0.13, dist = 4 + d.h * (rising ? 1.45 : 1.45 + (c.t - d.riseDur) * 0.25), sh = rising ? 0.06 : 0;
   camera.position.set(clamp(d.x + Math.sin(a) * dist, -HX + 1, HX - 1) + rand(-sh, sh), 1.3 + c.t * 0.4 + rand(-sh, sh), clamp(d.z + Math.cos(a) * dist, -HZ + 1, HZ - 1));
@@ -1552,7 +1762,7 @@ function buildWave() {
   const n = G.wave, q = [];
   let count = Math.round(3 + 1.5 * (n - 1) + 0.12 * (n - 1) * (n - 1));
   G.bossWave = G.isFinal || n % BOSS_EVERY === 0;
-  if (G.isFinal) { q.push('FINAL'); count = 20; }
+  if (G.isFinal) { q.push('FINAL'); count = 0; }
   else if (G.bossWave) { q.push('BOSS'); count = Math.round(count / 3); }
   const w = {}; let tot = 0;
   for (const k in DOGS) { const d = DOGS[k]; if (n >= d.from) { w[k] = typeof d.w === 'function' ? d.w(n) : d.w; tot += w[k]; } }
@@ -1570,10 +1780,10 @@ function spawnNext() {
   } else spawnDog(t);
 }
 function startWave() {
-  if (G.state !== 'play' || !G.inBreak) return;
+  if (G.state !== 'play' || !G.inBreak || G.level !== 'main' || G.cine) return;
   if (G.treeOpen) closeTree();
   if (G.paused) resume();
-  G.inBreak = false; G.isFinal = G.finalPending; buildWave(); G.countdown = 2.5; SFX.power();
+  G.inBreak = false; G.isFinal = false; buildWave(); G.countdown = 2.5; SFX.power();
   if (P.y < BAL_H - 1) zonePush(P, 0.5);
   P.sucker = false; syncSucker(); setCovers(true);
   const fresh = Object.keys(DOGS).find(k => DOGS[k].from === G.wave && G.wave > 1);
@@ -1585,12 +1795,15 @@ function startWave() {
   }
 }
 function restartWave() {
-  clearDogs(); P.hp = maxHp(); P.x = 0; P.z = 6; P.y = 0; P.vy = 0; buildWave(); G.countdown = 2.5;
+  clearDogs(); P.hp = maxHp(); P.x = 0; P.z = 6; if (G.level === 'boss') G.isFinal = true; P.y = 0; P.vy = 0; buildWave(); G.countdown = 2.5;
   showMsg('TRY AGAIN: WAVE ' + G.wave, 2.2);
 }
 function endWave() {
   G.inBreak = true; P.hp = maxHp(); setSong('happy'); SFX.power();
-  if (G.isFinal) { G.isFinal = false; G.finalPending = false; G.won = true; G.wave++; save(); setTimeout(victory, 1800); showMsg('THE BIG BUN IS TOAST', 2); SFX.win(); return; }
+  if (G.isFinal) { // he drops the key to the way out
+    G.isFinal = false; G.keyPhase = 1; const k = G.keyPos || { x: 0, z: -8 }; keyObj.position.set(k.x, 1.3, k.z); keyObj.visible = true;
+    showMsg('THE BIG BUN IS TOAST. GRAB THE HOT DOG KEY', 4.5); SFX.win(); refreshBreak(); return;
+  }
   const boss = G.bossWave; G.wave++; save(); SFX.buy(); refreshBreak();
   if (boss) { applyStage(); showMsg('BOSS DOWN. THE FACILITY IS FALLING APART', 3.2); } else showMsg('WAVE CLEARED: SHIELD DOWN', 2.2);
 }
@@ -1605,14 +1818,15 @@ function updateWave(dt) {
 }
 
 /* ======================= UI ======================= */
+BRANCHES.splice(BRANCHES.findIndex(x => x.key === 'free'), 1);   // freedom is now bought at the exit door itself
 { const b = BRANCHES.find(x => x.key === 'vac'); b.title = 'Sucker Gun'; b.nodes.forEach(n => { n.desc = 'Suck from farther, hold more'; });
   BRANCHES.find(x => x.key === 'throw').nodes.forEach(n => { n.name = n.name.replace('Throw', 'Blast'); n.desc = 'Shoot hot dogs & cans out farther and faster'; });
   BRANCHES.find(x => x.key === 'throw').title = 'Blast Power'; }
 let msgTimer = 0;
 function showMsg(t, secs) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; msgTimer = secs; }
 function refreshBreak() {
-  show($('breakBar'), G.state === 'play' && G.inBreak && !G.treeOpen);
-  $('nextLbl').textContent = G.finalPending ? 'Fight the final boss' : 'Start wave ' + G.wave;
+  show($('breakBar'), G.state === 'play' && G.inBreak && !G.treeOpen && G.level === 'main' && !G.cine);
+  $('nextLbl').textContent = 'Start wave ' + G.wave;
 }
 function updateHud(dt) {
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').style.opacity = 0; }
@@ -1647,6 +1861,8 @@ function updateHud(dt) {
   else if (G.inBreak && waiting) h = 'The shield is down: ' + swapN.toLowerCase() + ' for the sucker gun and collect your cans';
   else if (G.inBreak) h = isTouch ? 'Upgrade, then start the next wave' : 'Press U to upgrade, ENTER to start the next wave';
   else if (G.wave === 1 && !G.won) h = 'Chase the hot dogs and hold ' + fireN + ' to punch them';
+  const pr = getPrompt(); setText($('prompt'), pr); if (pr) h = '';
+  document.body.classList.toggle('has-use', canUseExit());
   setText($('hint'), h);
 }
 function renderTree() {
@@ -1677,18 +1893,113 @@ function buy(b, i) {
   save(); renderTree(); refreshBreak();
 }
 function openTree() {
-  if (G.state !== 'play' || !G.inBreak || G.treeOpen) return;
+  if (G.state !== 'play' || !G.inBreak || G.treeOpen || G.level !== 'main' || G.cine) return;
   G.treeOpen = true; G.paused = false; show($('pause'), false);
   if (document.pointerLockElement) document.exitPointerLock();
   renderTree(); show($('tree'), true); refreshBreak();
 }
 function closeTree() { if (!G.treeOpen) return; G.treeOpen = false; show($('tree'), false); refreshBreak(); lock(); }
-function victory() {
+function victory(signed) {
   G.state = 'win'; if (document.pointerLockElement) document.exitPointerLock();
-  $('winStats').textContent = 'You bought your freedom and toasted The Big Bun! Hot dogs canned: ' + G.kills.toLocaleString() + ' · Cans sold: ' + G.sold.toLocaleString() + ' · Waves survived: ' + (G.wave - 1);
+  const n = (G.ends.job ? 1 : 0) + (G.ends.free ? 1 : 0);
+  $('winTitle').innerHTML = signed ? 'CONTRACT SIGNED<small>ENDING: THE NEW JOB</small>' : 'YOU WALKED AWAY<small>ENDING: FREE AT LAST</small>';
+  $('winStats').textContent = (signed ? 'You signed on for Facility 8: the Fry Factory. It is still being built, so for now you are back on the hot dog line. '
+    : 'You left the contract on the desk and walked out a free worker. ') + 'Endings found: ' + n + ' of 2. Hot dogs canned: ' + G.kills.toLocaleString() + ' · Cans sold: ' + G.sold.toLocaleString() + ' · Waves survived: ' + (G.wave - 1)
+    + '. Keep playing and go back through the exit to find the other ending.';
   show($('win'), true); refreshBreak();
 }
-function pause() { if (G.state !== 'play' || G.paused || G.treeOpen) return; G.paused = true; show($('pause'), true); }
+const COST = 200000;
+const fade = (op, col) => { const f = $('fade'); if (col) f.style.background = col; f.style.opacity = op; };
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const nearExit = () => G.level === 'main' && P.y > BAL_H - 0.5 && Math.abs(P.x) < 4.5 && P.z > HZ - 6;
+const canUseExit = () => nearExit() && G.inBreak && !G.cine && G.state === 'play' && (U.free || G.money >= COST);
+function getPrompt() {
+  if (G.state !== 'play' || G.cine || G.deadT > 0) return '';
+  if (G.keyPhase === 1) return 'Grab the hot dog key';
+  if (G.keyPhase === 2) return 'Take the key to the EXIT door';
+  if (!nearExit()) return '';
+  if (!G.inBreak) return 'Finish the wave before using the exit';
+  const key = isTouch ? 'Tap the DOOR button' : 'Press F';
+  if (U.free) return key + (G.won ? ' to face the Big Bun again' : ' to go through the exit');
+  return G.money >= COST ? key + ' to pay $200,000 and open the exit' : 'The exit costs $200,000. You have $' + fmt(G.money);
+}
+function interact() {
+  if (!nearExit() || G.state !== 'play' || G.cine) return;
+  if (!canUseExit()) { SFX.nope(); return; }
+  if (!U.free) { G.money -= COST; U.free = 1; save(); SFX.buy(); }
+  if (G.treeOpen) closeTree();
+  G.cine = { kind: 'exit', t: 0, step: 0, fs: 0 }; document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = '';
+  P.sucker = false; syncSucker(); input.fireM = input.grabM = false; SFX.power(); SFX.rumble(); refreshBreak();
+}
+function enterBossRoom() { // anything left lying around gets sold for you on the way out
+  for (const c of cans) G.money += c.val; for (const c of corpses) G.money += c.val; for (const c of P.carry) G.money += c.val;
+  cans.length = 0; corpses.length = 0; P.carry.length = 0; SHRED.queue.length = 0; splatN = 0; splatMesh.count = 0; chunks.length = 0; clearDogs();
+  coversOn = false; setLevel('boss');
+}
+function endCineNow() { G.cine = null; document.body.classList.remove('cine'); }
+const CINES = {
+  exit(c, dt) { // the door opens, you walk into the red room, and the Big Bun comes up to meet you
+    c.t += dt; const t = c.t; vm.visible = false; suckVM.visible = false;
+    if (t < 3.2) {
+      const k = smooth((t - 0.5) / 2);
+      anim.doorL.position.x = -1.1 - k * 2.2; anim.doorR.position.x = 1.1 + k * 2.2;
+      camera.position.set(rand(-0.012, 0.012) * (1 - k), BAL_H + 1.7, HZ - 7 + t * 1.1); camera.lookAt(0, BAL_H + 2.1, HZ);
+      if (t > 2.4) fade(1, '#000');
+    } else if (c.step === 0) {
+      c.step = 1; enterBossRoom(); Object.assign(P, { x: 0, y: 0, z: HZ - 4, yaw: 0, pitch: 0, vy: 0, ground: true }); fade(0);
+    } else if (t < 8.2) {
+      P.z = lerp(HZ - 4, 6, smooth((t - 3.2) / 5));
+      camera.position.set(Math.sin(t * 2.2) * 0.06, 1.7 + Math.abs(Math.sin(t * 4.4)) * 0.07, P.z); camera.rotation.set(0.05 + Math.sin(t * 0.9) * 0.05, Math.sin((t - 3.2) * 0.75) * 0.4, 0);
+      if ((c.fs -= dt) <= 0) { c.fs = 0.36; SFX.step(); }
+    } else {
+      if (c.step === 1) {
+        c.step = 2; G.isFinal = true; G.bossWave = true; G.inBreak = false; G.spawnQ = ['FINAL']; G.spawnT = 0; setSong('boss'); spawnNext();
+        const d = dogs[dogs.length - 1]; d.riseDur = 3.6; c.d = d; $('cineName').textContent = d.name; $('cineSub').textContent = 'FINAL BOSS';
+      }
+      const d = c.d, rt = t - 8.2, sh = rt < d.riseDur ? 0.05 : 0;
+      camera.position.set(rand(-sh, sh), 1.7 + rand(-sh, sh), 6 - Math.min(rt, 5) * 0.3); camera.lookAt(d.x, Math.max(1.5, d.y + d.h * 0.6), d.z);
+      (d.g.userData.bottles || []).forEach((b, i) => { // he slams fresh sauce bottles into his machines
+        const q = clamp((rt - d.riseDur - 0.3 - i * 0.8) / 1.0, 0, 1), up = Math.sin(q * Math.PI);
+        b.position.y = 1.24 + up * 0.8; b.rotation.z = up * (i ? -1 : 1) * 2.6; b.visible = !(q > 0.42 && q < 0.5);
+        if (q >= 1 && !b.userData.done) { b.userData.done = true; SFX.reload(); SFX.thump(); }
+      });
+      if (rt > d.riseDur + 2.6 || !dogs.includes(d)) { endCineNow(); Object.assign(P, { x: 0, z: 4.5, yaw: 0, pitch: 0.2 }); G.countdown = 0; }
+    }
+  },
+  end(c, dt) { // out through the door, then the office and the contract
+    c.t += dt; const t = c.t; vm.visible = false; suckVM.visible = false;
+    if (t < 7.2) {
+      const k = smooth((t - 0.3) / 2); room.exL.position.x = -1.6 - k * 3.1; room.exR.position.x = 1.6 + k * 3.1; room.hole.visible = false; room.beam.visible = false;
+      const hz = lerp(-HZ + 8, -HZ + 0.8, clamp((t - 1.2) / 5.4, 0, 1)), w = t > 1.2 ? Math.sin(t * 7) : 0;
+      hero.visible = true; hero.position.set(0, Math.abs(w) * 0.03, hz); hero.rotation.y = 0; for (const [g, a] of heroLimbs) g.rotation.x = w * a;
+      camera.position.set(1.3, 2.4, hz + 4.6); camera.lookAt(0, 1.5, hz - 3);
+      if (t > 1.2 && (c.fs -= dt) <= 0) { c.fs = 0.45; SFX.step(); }
+      if (t > 5.4) fade(1, '#fff');
+    } else if (c.step === 0) { c.step = 1; hero.visible = false; fade(1, '#000'); bossRoom.visible = false; office.visible = true; paper.position.z = -0.9; setSong(null); }
+    else if (t > 8.4) {
+      if (c.step === 1) { c.step = 2; fade(0); }
+      camera.position.set(Math.sin(t * 0.4) * 0.03, OFF_Y + 1.55, 1.7); camera.lookAt(0, OFF_Y + 1.5, -2);
+      const e = 1 - Math.pow(1 - clamp((t - 11) / 1.6, 0, 1), 3); paper.position.z = lerp(-0.9, 0.55, e); paper.rotation.y = (1 - e) * 0.5;
+      if (t > 11 && c.step === 2) { c.step = 3; SFX.swing(); }
+      if (t > 13.2 && c.step === 3) { c.step = 4; G.dialog = true; show($('contract'), true); if (document.pointerLockElement) document.exitPointerLock(); }
+    }
+  },
+};
+function updateKey(dt) {
+  if (G.keyPhase === 1) {
+    keyObj.rotation.y += dt * 2.2; keyObj.position.y = 1.3 + Math.sin(G.time * 3) * 0.15;
+    if (Math.hypot(P.x - keyObj.position.x, P.z - keyObj.position.z) < 1.9) { G.keyPhase = 2; keyObj.visible = false; room.beam.visible = true; SFX.buy(); showMsg('YOU GOT THE HOT DOG KEY. UNLOCK THE EXIT', 4); }
+  } else if (G.keyPhase === 2 && P.z < -HZ + 4.5 && Math.abs(P.x) < 4) {
+    G.keyPhase = 3; G.cine = { kind: 'end', t: 0, step: 0, fs: 0 }; refreshBreak(); document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; SFX.buy(); SFX.power();
+  }
+}
+function finishEnding(signed) {
+  G.dialog = false; show($('contract'), false); G.ends[signed ? 'job' : 'free'] = true;
+  endCineNow(); office.visible = false; fade(0); G.won = true; G.wave++; G.keyPhase = 0; G.inBreak = true;
+  setLevel('main'); Object.assign(P, { x: 0, y: 0, z: 6, yaw: 0, pitch: 0, hp: maxHp() }); setCovers(false); save(); setSong('happy');
+  victory(signed);
+}
+function pause() { if (G.state !== 'play' || G.paused || G.treeOpen || G.dialog) return; G.paused = true; show($('pause'), true); }
 function resume() { G.paused = false; show($('pause'), false); lock(); }
 function begin(fresh) {
   initAudio();
@@ -1699,7 +2010,8 @@ function begin(fresh) {
   if (params.has('weapon')) U.weapon = clamp(+params.get('weapon') || 0, 0, WEAPONS.length - 1);
   P.wsel = U.weapon; P.ammoBy = {};
   clearDogs(); cans.length = 0; corpses.length = 0; SHRED.queue.length = 0; P.carry.length = 0;
-  for (const b of balls) scene.remove(b.m); balls.length = 0; splatN = 0; splatMesh.count = 0; G.cine = null; document.body.classList.remove('cine'); hatch.visible = false;
+  for (const b of balls) scene.remove(b.m); balls.length = 0; splatN = 0; splatMesh.count = 0; chunks.length = 0; G.cine = null; document.body.classList.remove('cine'); hatch.visible = false;
+  G.keyPhase = 0; G.dialog = false; keyObj.visible = false; hero.visible = false; office.visible = false; show($('contract'), false); fade(0); setLevel('main');
   Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: maxHp(), fuel: 5, ground: true, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 });
   G.state = 'play'; G.inBreak = true; G.paused = false; G.deadT = 0; G.isFinal = false;
   show($('title'), false); show($('win'), false); show($('hud'), true);
@@ -1731,6 +2043,7 @@ window.addEventListener('keydown', e => {
     if (e.code === 'Enter') startWave();
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyE') toggleSucker();
+    if (e.code === 'KeyF') interact();
     if (e.code === 'KeyQ') sauceBomb();
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tryDash();
     if (/^Digit\d$/.test(e.code)) selectWeapon((+e.code[5] + 9) % 10);
@@ -1771,6 +2084,7 @@ bindTouch($('btnFire'), () => { input.fireT = true; }, () => { input.fireT = fal
 bindTouch($('btnGrab'), () => toggleSucker());
 bindTouch($('btnBlast'), () => { input.blastT = true; }, () => { input.blastT = false; });
 bindTouch($('btnDash'), () => tryDash());
+bindTouch($('btnUse'), () => interact());
 bindTouch($('btnBomb'), () => sauceBomb());
 bindTouch($('btnJump'), () => { input.jumpT = true; }, () => { input.jumpT = false; });
 (function joystick() {
@@ -1807,6 +2121,8 @@ $('pause').onclick = resume;
 $('ammoTxt').onclick = () => selectWeapon((P.wsel + 1) % (U.weapon + 1));
 $('btnKeep').onclick = () => { G.state = 'play'; show($('win'), false); refreshBreak(); lock(); };
 $('btnAgain').onclick = () => begin(true);
+$('btnSign').onclick = () => finishEnding(true);
+$('btnNoSign').onclick = () => finishEnding(false);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (G.state === 'play') pause(); A.ctx && A.ctx.suspend(); } else { A.ctx && A.ctx.resume(); Q.wait = 2; Q.acc = Q.n = 0; }
 });
@@ -1816,10 +2132,11 @@ document.addEventListener('visibilitychange', () => {
 let last = performance.now(), lum = 1, shieldOp = 0;
 function update(dt) {
   G.time += dt;
-  input.fire = input.fireM || input.fireT || keys.KeyF;
+  input.fire = input.fireM || input.fireT || keys.KeyV;
   input.alt = input.grabM || input.blastT || keys.KeyC;
   input.jump = input.jumpT || keys.Space;
   if (G.cine) { updateCine(dt); updateDogs(dt); updateCorpses(dt); updateCans(dt); return; }
+  if (G.keyPhase) updateKey(dt);
   updateWave(dt);
   if (G.deadT <= 0) { updatePlayer(dt); updateFire(dt); }
   updateDogs(dt); updateShots(dt); updateBalls(dt); updateCorpses(dt); updateCans(dt);
@@ -1839,16 +2156,16 @@ function animateWorld(now, dt) {
   shieldOp = lerp(shieldOp, up ? 1 : 0, dt * 3);
   for (const m of anim.zoneShields) { m.visible = shieldOp > 0.02; m.material.uniforms.op.value = shieldOp * (0.9 + 0.1 * Math.sin(t * 9)); }
   anim.signLocked.visible = up; anim.signOpen.visible = !up && G.state !== 'title';
-  lum = lerp(lum, G.state === 'play' && G.inBreak ? 0.6 : 1, dt * 1.5);
+  lum = lerp(lum, G.state === 'play' && G.inBreak && G.level === 'main' && !G.cine ? 0.6 : 1, dt * 1.5);
   matFinal.uniforms.exposure.value = 1.05 * lum; renderer.toneMappingExposure = 1.05 * lum;
   anim.covers.position.y = lerp(anim.covers.position.y, coversOn ? 0 : -3.3, dt * 2.5); anim.covers.visible = anim.covers.position.y > -3.2;
-  const bossUp = dogs.some(d => d.boss), tn = matFinal.uniforms.tint.value;   // everything goes red while a boss is alive
+  const bossUp = dogs.some(d => d.boss) && !(G.cine && G.cine.kind === 'end'), tn = matFinal.uniforms.tint.value;   // everything goes red while a boss is alive
   tn.set(lerp(tn.x, bossUp ? 1.16 : 1, dt * 2), lerp(tn.y, bossUp ? 0.8 : 1, dt * 2), lerp(tn.z, bossUp ? 0.84 : 1, dt * 2));
   if (hatch.visible && !dogs.some(d => d.state === 'rise')) hatch.visible = false;
   // broken lights flicker and spit sparks as the place falls apart
   for (const b of anim.bars) b.m.visible = b.die > envStage || Math.sin(t * 31 + b.ph) + Math.sin(t * 7.3 + b.ph * 2) > (b.die === envStage ? 0.2 : 1.6);
   anim.sparkT -= dt;
-  if (anim.sparkT <= 0 && envStage > 0) {
+  if (anim.sparkT <= 0 && envStage > 0 && G.level === 'main') {
     anim.sparkT = rand(0.6, 3.5 - envStage * 0.4);
     const dead = anim.bars.filter(b => b.die <= envStage), b = dead[Math.floor(rand(dead.length))];
     if (b) puff(b.m.position.x + rand(-0.4, 0.4), WALL_H - 0.4, b.m.position.z + rand(-3, 3), Math.random() < 0.5 ? 0xffb347 : 0x9fe8ff, 8, 3, 0.9, 0.09, 14);
@@ -1862,7 +2179,7 @@ function frame(now) {
     const t = now / 5000; camera.position.set(Math.sin(t) * 24, 11, 2 + Math.cos(t) * 14); camera.lookAt(0, 5, 0); vm.visible = false; suckVM.visible = false;
   } else if (G.state === 'play' && !G.paused && !G.treeOpen) { update(dt); watchFps(raw); }
   if (G.state !== 'title') updateHud(dt);
-  updateParts(dt); animateWorld(now, dt);
+  updateParts(dt); updateDrops(dt); updateChunks(dt); updateJunk(dt); animateWorld(now, dt);
   for (const m of tracers) if (m.life > 0) { m.life -= dt; if (m.life <= 0) m.visible = false; }
   renderFrame();
 }
@@ -1876,27 +2193,31 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('yaw')) P.yaw = +params.get('yaw');
   if (params.has('pitch')) P.pitch = +params.get('pitch');
   if (params.has('px')) { P.x = +params.get('px'); P.z = +params.get('pz') || 0; P.y = groundAt(P.x, P.z, 99); }
-  if (params.has('fire')) keys.KeyF = true;
+  if (params.has('fire')) keys.KeyV = true;
   if (params.has('grab')) { P.sucker = true; syncSucker(); }
   if (params.has('fwd')) keys.KeyW = true;
   if (params.has('reload')) { P.ammo = 0; }
   if (params.has('vac')) U.vac = +params.get('vac');
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
+  if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
+  if (params.has('endc')) { enterBossRoom(); G.inBreak = true; G.keyPhase = 2; P.x = 0; P.y = 0; P.z = -HZ + 4; for (let i = 0, n = (+params.get('endc') || 0) * 60; i < n; i++) update(1 / 60); }
+  if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   for (let i = 0, n = (+params.get('sim') || 0) * 60; i < n; i++) {
     if (params.has('bot') && !G.cine) { // fight, suck up the bodies, feed the shredder, then sell once the shield drops
-      keys.KeyF = keys.KeyC = keys.KeyW = false;
-      if (!G.inBreak && dogs.length + G.spawnQ.length) { P.sucker = false; keys.KeyF = true; const d = dogs.find(q => q.state === 'walk'); if (d) { P.yaw = Math.atan2(-(d.x - P.x), -(d.z - P.z)); P.pitch = 0; keys.KeyW = Math.hypot(d.x - P.x, d.z - P.z) > 2; } }
-      else if (corpses.some(c => c.rest) && P.carry.length < VAC_CAP[U.vac]) { const c = corpses.find(q => q.rest); P.sucker = true; keys.KeyF = true; P.yaw = Math.atan2(-(c.x - P.x), -(c.z - P.z)); keys.KeyW = Math.hypot(c.x - P.x, c.z - P.z) > 2; }
+      keys.KeyV = keys.KeyC = keys.KeyW = false;
+      if (G.keyPhase === 1 || G.keyPhase === 2) { const tx = G.keyPhase === 1 ? keyObj.position.x : 0, tz = G.keyPhase === 1 ? keyObj.position.z : -HZ + 2; P.yaw = Math.atan2(-(tx - P.x), -(tz - P.z)); keys.KeyW = true; update(1 / 60); continue; }
+      if (!G.inBreak && dogs.length + G.spawnQ.length) { P.sucker = false; keys.KeyV = true; const d = dogs.find(q => q.state === 'walk'); if (d) { P.yaw = Math.atan2(-(d.x - P.x), -(d.z - P.z)); P.pitch = 0; keys.KeyW = Math.hypot(d.x - P.x, d.z - P.z) > 2; } }
+      else if (corpses.some(c => c.rest) && P.carry.length < VAC_CAP[U.vac]) { const c = corpses.find(q => q.rest); P.sucker = true; keys.KeyV = true; P.yaw = Math.atan2(-(c.x - P.x), -(c.z - P.z)); keys.KeyW = Math.hypot(c.x - P.x, c.z - P.z) > 2; }
       else if (P.carry.some(c => !c.k)) { P.sucker = true; const dx = SHRED.x - P.x, dz = SHRED.z - 3 - P.z; P.yaw = Math.atan2(-(SHRED.x - P.x), -(SHRED.z - P.z)); P.pitch = 0.25; if (Math.hypot(dx, dz) > 4) keys.KeyW = true; else keys.KeyC = true; }
-      else if (G.inBreak && cans.length && !P.carry.length) { if (P.z < 18) { P.x = 6; P.z = 19; } P.sucker = true; keys.KeyF = true; }
+      else if (G.inBreak && cans.length && !P.carry.length) { if (P.z < 18) { P.x = 6; P.z = 19; } P.sucker = true; keys.KeyV = true; }
       else if (P.carry.length) { P.sucker = true; P.x = 5; P.z = 19; P.yaw = Math.atan2(-(HOLE.x - P.x), -(HOLE.z - P.z)); P.pitch = 0.2; keys.KeyC = true; }
     }
     update(1 / 60); if (params.has('reload') && i === 0) startReload();
   }
-  if (params.has('bot')) keys.KeyF = keys.KeyC = false;
+  if (params.has('bot')) keys.KeyV = keys.KeyC = false;
   if (params.has('rp')) { startReload(); P.reload = P.reloadMax * (1 - +params.get('rp')); updatePlayer(0); }
   keys.KeyW = false;
-  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + '\n';
+  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + ' level ' + G.level + ' key ' + G.keyPhase + ' cine ' + (G.cine ? (G.cine.kind || 'boss') + ' ' + G.cine.t.toFixed(1) : '-') + '\n';
   window.__game = { G, P, U, dogs, cans, corpses, input };
 }
 })();
