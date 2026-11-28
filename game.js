@@ -2730,6 +2730,7 @@ function updateHud(dt) {
   }
   const pr = getPrompt(); setText($('prompt'), pr); if (pr) h = '';
   document.body.classList.toggle('has-use', canUseExit());
+  show($('tut'), !!G.tut && !G.treeOpen && !G.paused && !G.cine); if (G.tut) h = '';
   setText($('hint'), h);
 }
 let treeGrow = null;
@@ -2958,7 +2959,7 @@ function finishEnding(signed) {
 function pause() { if (G.state !== 'play' || G.paused || G.treeOpen || G.dialog) return; G.paused = true; show($('pause'), true); }
 function resume() { G.paused = false; show($('pause'), false); lock(); }
 function begin(fresh) {
-  initAudio(); acOff(); $('dlg').className = 'hidden';
+  initAudio(); acOff(); $('dlg').className = 'hidden'; G.tut = null; tutArrow.visible = false;
   const opening = (fresh || !readSave()) && (!G.noSave || params.has('intro')) && !params.has('nointro');   // the opening plays on a new game or a first visit
   if (intro.built) { intro.H.visible = false; intro.F.visible = false; intro.hands.visible = false; setLights('game'); } document.body.classList.remove('intro'); show($('slip'), false); show($('flash'), false); show($('btnSkip'), false);
   if (fresh) { for (const k in U) U[k] = 0; Object.assign(G, { wave: 1, money: 0, won: false, finalPending: false, kills: 0, sold: 0 }); if (!G.noSave) try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -2974,14 +2975,27 @@ function begin(fresh) {
   Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: maxHp(), fuel: 5, ground: true, stam: 100, tired: false, rk: 0, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 });
   G.state = 'play'; G.inBreak = true; G.paused = false; G.deadT = 0; G.isFinal = false;
   show($('title'), false); show($('win'), false); show($('hud'), true);
-  buildVM(); buildSucker(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); syncCollapse(); setSong(calmSong()); refreshBreak(); lock();
+  buildVM(); buildSucker(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); syncCollapse(); setSong(calmSong()); refreshBreak(); if (!opening) lock();
   if (opening) startIntro(); else showMsg(G.wave === 1 ? 'WELCOME TO THE FACILITY' : 'WELCOME BACK', 2.5);
 }
 
 /* ======================= THE OPENING: a knock at the door ======================= */
 const IY = -600, FZ = 300, intro = { built: false };   // the house sits far below the facility; the factory front is at z = FZ
 const NOTE_LINES = [[1, '...Hello? Who are you?'], [0, '. . .'], [1, 'What are you doing here this late?'], [0, 'We need your help.']];
-const MORE_LINES = [[0, 'That is what is waiting inside.'], [1, 'Why me?'], [0, 'Because nobody who works there is left to ask.'], [1, '...And if I say no?'], [0, 'Then by morning they will be out here. On your street.'], [1, '...'], [1, 'Fine. I\'m in.']];
+const MORE_LINES = [[0, 'That is what is waiting inside.'], [1, 'Why me?'], [0, 'Because nobody who works there is left to ask.'], [1, 'What if I don\'t?'], [0, 'You need to pay your debt anyway.'], [1, 'HOW DO YOU KN--', 0.8], [0, 'It\'s best that you just agree. Or you\'ll see ten more of me tomorrow.'], [1, '...'], [1, 'Fine. I\'m in.']];
+const PA_LINES = [[2, 'Welcome to the factory, workers... or, well. Worker.'], [2, 'We have a few problems here. Every time someone presses START, the line spits out weird, mutated hot dogs.'], [2, 'Kill them all, and you won\'t spend the rest of your life in prison for that tax fraud.'], [2, 'After all, just look at this...'], [2, '...amazing facility.'],
+  [2, 'You get the point. But I would move fast. This place is in the worst condition it has ever been in.'], [2, 'Good luck, worker.']];
+const DX = 3.62, DZ = -1.6, FWD = new T.Vector3(0, 0, -1), aimV = new T.Vector3();
+function reach(hand, world, k, roll, ox = 0, oy = 0, oz = 0) { // move a hand a fraction k of the way out to a point in the world, with the arm pointing at it from the shoulder
+  camera.updateMatrixWorld(); aimV.copy(world); camera.worldToLocal(aimV); const sx = hand === intro.L ? -0.22 : 0.22;
+  hand.position.set(lerp(sx * 1.4, aimV.x + ox, k), lerp(-0.7, aimV.y + oy, k), lerp(-0.4, aimV.z + oz, k));
+  v3.set(hand.position.x - sx, hand.position.y + 0.42, hand.position.z - 0.25).normalize(); hand.quaternion.setFromUnitVectors(FWD, v3); hand.rotateZ(roll);
+}
+function speak(w) { // 0 = the stranger (low), 1 = you, 2 = the loudspeaker (tinny)
+  if (!A.ctx) return; const t = A.ctx.currentTime;
+  if (w === 2) { voiceAt(t, 'square', 47 + Math.floor(rand(6)), 0.075, 0.03, 2600, 1900, rand(-15, 15), 0.008); noiseAt(t, 0.04, 0.025, 2800, A.master, 'bandpass'); }
+  else voiceAt(t, 'sawtooth', w ? 55 + Math.floor(rand(7)) : 36 + Math.floor(rand(5)), 0.085, w ? 0.05 : 0.04, w ? 1400 : 420, w ? 900 : 300, rand(-20, 20), 0.012);
+}
 const PANEL_TEXT = ['Three nights ago. A barrel that was never meant to be on the line.', 'It went into the mix.', 'The mix woke up.', 'They did not all make it to the doors.', 'Fourteen people never clocked out.'];
 Object.assign(SFX, {
   bell() { for (const [f, w] of [[659, 0], [523, 0.5]]) { tone('sine', f, f, 1.6, 0.22, w); tone('sine', f * 2, f * 2, 0.9, 0.06, w); tone('triangle', f * 3, f * 3, 0.4, 0.03, w); } },
@@ -2989,11 +3003,12 @@ Object.assign(SFX, {
   cricket() { for (let i = 0; i < 3; i++) tone('sine', 4300, 4300, 0.03, 0.012, i * 0.06); },
   drone() { tone('sawtooth', 55, 49, 3.6, 0.13); tone('sawtooth', 82.5, 80, 3.6, 0.05); noise(3.4, 0.06, 240); },
   sting() { tone('sawtooth', 220, 52, 0.9, 0.2); noise(0.5, 0.3, 700); tone('sine', 90, 30, 0.6, 0.4); },
+  feedback() { tone('sine', 2100, 3300, 0.6, 0.03); noise(0.25, 0.1, 2500); tone('sine', 784, 784, 0.5, 0.12, 0.6); tone('sine', 622, 622, 0.8, 0.12, 1.0); },
   tvclick() { tone('square', 1200, 1200, 0.02, 0.04); noise(0.05, 0.05, 4000); },
 });
 function setLights(mode) { // the game's two lights are borrowed for the opening and handed back afterwards
   if (mode === 'house') { hemi.color.set(0x5a6f9c); hemi.groundColor.set(0x14100c); hemi.intensity = 0.2; sun.color.set(0x7fa8ff); sun.intensity = 0.8; sun.position.set(0, IY + 1.3, -3.2); sun.target.position.set(0.2, IY + 0.9, 1.6); sun.castShadow = false; }
-  else if (mode === 'factory') { hemi.color.set(0x6f86b8); hemi.groundColor.set(0x0a0c12); hemi.intensity = 0.5; sun.color.set(0xffd2a0); sun.intensity = 1.3; sun.position.set(8, IY + 26, FZ + 30); sun.target.position.set(0, IY + 3, FZ); sun.castShadow = false; }
+  else if (mode === 'factory') { hemi.color.set(0x6f86b8); hemi.groundColor.set(0x0a0c12); hemi.intensity = 0.5; sun.color.set(0x9fc4ff); sun.intensity = 1.1; sun.position.set(8, IY + 26, FZ + 30); sun.target.position.set(0, IY + 3, FZ); sun.castShadow = false; }
   else { hemi.color.set(0xa8ccff); hemi.groundColor.set(0x0a1830); hemi.intensity = 1.2; sun.intensity = 2.0; sun.position.set(14, 44, 12); sun.target.position.set(0, 0, 0); resize(); syncCollapse(); }
   sun.target.updateMatrixWorld();
 }
@@ -3042,7 +3057,7 @@ function buildIntro() {
   bx(0.9, 0.02, 0.6, 0x3a3020, 4.0, 0.012, -1.5);                                                                                                               // doormat
   intro.hinge = new T.Group(); intro.hinge.position.set(4.56, 0, -1.03); H.add(intro.hinge);
   bx(0.06, 2.08, 0.94, std(0x5a3a26, 0.5, 0), 0, 1.04, -0.47, intro.hinge); for (const y of [0.55, 1.5]) bx(0.07, 0.62, 0.66, std(0x4a2e1e, 0.5, 0), 0, y, -0.47, intro.hinge);
-  for (const sx of [-0.06, 0.06]) mesh(GEO.sphere, std(0xc8a24a, 0.2, 1), sx, 1.0, -0.84, 0.035, 0.035, 0.035, intro.hinge);
+  { const brass = std(0xc8a24a, 0.2, 1); mesh(GEO.sphere, brass, 0.06, 1.0, -0.84, 0.035, 0.035, 0.035, intro.hinge); bx(0.02, 0.17, 0.06, brass, -0.04, 1.0, -0.84, intro.hinge); bx(0.035, 0.03, 0.15, brass, -0.085, 1.0, -0.78, intro.hinge); intro.knob = mesh(GEO.sphere, brass, -0.085, 1.0, -0.84, 0.03, 0.03, 0.03, intro.hinge); }
   // ---------- outside: night, and someone on the step ----------
   const gnd = new T.Mesh(new T.PlaneGeometry(40, 40), std(0x0a0c0e, 1, 0)); gnd.rotation.x = -Math.PI / 2; gnd.position.set(24, -0.14, -1.5); H.add(gnd); bx(1.6, 0.14, 1.6, 0x2a2a2a, 5.5, -0.07, -1.5);
   const haze = new T.Mesh(new T.PlaneGeometry(22, 14), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, color: 0x2c4468, fog: false })); haze.rotation.y = -Math.PI / 2; haze.position.set(20, 3.5, -3); H.add(haze);
@@ -3050,45 +3065,56 @@ function buildIntro() {
   const fig = intro.fig = new T.Group(); fig.position.set(5.75, -0.14, -1.5); H.add(fig);                                                                      // blacked out against the streetlight
   mesh(new T.LatheGeometry([[0.001, 0], [0.3, 0], [0.27, 0.5], [0.2, 0.98], [0.23, 1.25], [0.26, 1.46], [0.1, 1.56], [0.001, 1.57]].map(p => new T.Vector2(p[0], p[1])), 24), black, 0, 0, 0, 1.15, 1, 0.75, fig);
   mesh(GEO.sphere, black, 0, 1.72, 0, 0.115, 0.14, 0.125, fig); mesh(GEO.cyl, black, 0, 1.83, 0, 0.26, 0.02, 0.26, fig); mesh(GEO.cyl, black, 0, 1.91, 0, 0.135, 0.15, 0.135, fig);
-  intro.figArm = new T.Group(); intro.figArm.position.set(0, 1.42, 0.3); fig.add(intro.figArm); mesh(GEO.cap, black, 0, -0.3, 0, 0.26, 0.4, 0.26, intro.figArm);
-  const lg2 = mesh(GEO.cap, black, 0, 1.42, -0.3, 0.26, 0.4, 0.26, fig); lg2.position.y = 1.12;
+  intro.figArm = new T.Group(); intro.figArm.position.set(0.27, 1.42, 0); fig.add(intro.figArm); mesh(GEO.cap, black, 0, -0.3, 0, 0.26, 0.4, 0.26, intro.figArm); intro.figHand = new T.Object3D(); intro.figHand.position.set(0, -0.62, 0); intro.figArm.add(intro.figHand);
+  mesh(GEO.cap, black, -0.27, 1.12, 0, 0.26, 0.4, 0.26, fig);
   intro.slip = new T.Mesh(new T.PlaneGeometry(0.15, 0.2), new T.MeshBasicMaterial({ map: canvasTex(96, 128, (g) => { g.fillStyle = '#e9e2cc'; g.fillRect(0, 0, 96, 128); g.fillStyle = '#3a3428'; for (let i = 0; i < 9; i++) g.fillRect(10, 16 + i * 12, 60 + (i * 37) % 18, 3); }), side: T.DoubleSide, fog: false })); intro.slip.material.color.setScalar(0.5); intro.slip.visible = false; H.add(intro.slip);
   // ---------- your hands, before the suit ----------
   const hands = intro.hands = new T.Group(); hands.visible = false; camera.add(hands);
   intro.R = new T.Group(); intro.L = new T.Group(); hands.add(intro.R, intro.L); intro.R.add(new T.Mesh(bareHand.geo, bareHand.mat)); const lm = new T.Mesh(bareHand.geo, bareHand.mat); lm.scale.x = -1; intro.L.add(lm);
   intro.remote = new T.Group(); intro.R.add(intro.remote); box(0.046, 0.02, 0.19, std(0x111316, 0.4, 0.2), 0, 0.045, -0.07, intro.remote); for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) box(0.008, 0.004, 0.008, std(0x5a6068, 0.5, 0), -0.012 + k * 0.012, 0.057, -0.03 - r * 0.022, intro.remote); box(0.01, 0.005, 0.01, glow(0xff2a1a, 3), 0, 0.057, -0.15, intro.remote);
-  // ---------- Joey's Brilliant Weiners, from the car park ----------
-  const asph = tex(512, 512, 10, 8, (g) => { g.fillStyle = '#17191c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 6000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.25)'; g.fillRect(rand(512), rand(512), rand(1, 3), rand(1, 3)); } for (let i = 0; i < 8; i++) { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = rand(1, 3); let x = rand(512), y = rand(512); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rand(-50, 50); y += rand(-50, 50); g.lineTo(x, y); } g.stroke(); } });
-  const lot = new T.Mesh(new T.PlaneGeometry(120, 90), new T.MeshStandardMaterial({ map: asph, roughness: 0.85 })); lot.rotation.x = -Math.PI / 2; lot.position.set(0, 0, 25); F.add(lot);
-  for (let i = -4; i <= 4; i++) { const ln = new T.Mesh(new T.PlaneGeometry(0.14, 5), new T.MeshBasicMaterial({ color: 0x8a8a7a, transparent: true, opacity: 0.35 })); ln.rotation.x = -Math.PI / 2; ln.position.set(i * 3.2 + (i >= 0 ? 4 : -4), 0.012, 13); F.add(ln); }
-  const brick = tex(256, 256, 14, 4, (g) => { g.fillStyle = '#2a1a16'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 8; r++) for (let k = -1; k < 4; k++) { const c = 92 + rand(-22, 22); g.fillStyle = 'rgb(' + c + ',' + Math.floor(c * 0.46) + ',' + Math.floor(c * 0.36) + ')'; g.fillRect(k * 64 + (r % 2 ? 32 : 0) + 2, r * 32 + 2, 60, 28); } for (let i = 0; i < 1500; i++) { g.fillStyle = 'rgba(0,0,0,' + rand(0.05, 0.25) + ')'; g.fillRect(rand(256), rand(256), 2, 2); } });
-  const tin = tex(64, 64, 40, 1, (g) => { const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#39424d'); gr.addColorStop(0.5, '#5d6975'); gr.addColorStop(1, '#39424d'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-  bx(48, 9, 22, new T.MeshStandardMaterial({ map: brick, roughness: 0.92 }), 0, 4.5, -11, F); bx(48.3, 5, 22.3, new T.MeshStandardMaterial({ map: tin, roughness: 0.5, metalness: 0.7 }), 0, 11.5, -11, F); bx(49, 0.4, 23, 0x1a1e24, 0, 14.2, -11, F);
-  const sign = new T.Mesh(new T.PlaneGeometry(26, 5.6), new T.MeshBasicMaterial({ map: canvasTex(2048, 440, (g, w, h) => {
-    g.fillStyle = '#7a1418'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2d9a0'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28);
-    for (let x = 44; x < w - 30; x += 54) for (const y of [38, h - 38]) { g.fillStyle = '#ffe9a0'; g.shadowColor = '#ffd23c'; g.shadowBlur = 16; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); } g.shadowBlur = 0;
-    g.save(); g.translate(250, 225); g.rotate(-0.25); g.fillStyle = '#d9a55a'; g.beginPath(); g.ellipse(0, 28, 190, 70, 0, 0, 7); g.fill(); g.fillStyle = '#f0c98a'; g.beginPath(); g.ellipse(0, 8, 170, 30, 0, 0, 7); g.fill();   // the mascot: a grinning frank in a bun
-    g.fillStyle = '#c0452e'; g.beginPath(); g.ellipse(0, -18, 215, 52, 0, 0, 7); g.fill(); g.strokeStyle = '#ffd23c'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(-170, -22); for (let i = 0; i < 9; i++) g.quadraticCurveTo(-150 + i * 40, i % 2 ? -52 : 8, -130 + i * 40, -22); g.stroke();
-    for (const ex of [70, 130]) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex, -44, 21, 26, 0, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(ex + 5, -40, 10, 0, 7); g.fill(); } g.strokeStyle = '#3a0c08'; g.lineWidth = 7; g.beginPath(); g.arc(100, -8, 34, 0.2, 2.9); g.stroke(); g.restore();
-    g.textAlign = 'center'; g.fillStyle = '#ffe9a0'; g.shadowColor = '#ffb030'; g.shadowBlur = 26; g.font = 'italic 700 150px Georgia, serif'; g.fillText("Joey's", 1240, 170); g.font = '900 128px Arial Black, Arial'; g.fillStyle = '#fff'; g.fillText('BRILLIANT WEINERS', 1240, 330); g.shadowBlur = 0;
-    g.font = '700 36px Arial'; g.fillStyle = '#f2d9a0'; g.fillText('PLANT No. 7  ·  EST. 1962  ·  "A FRANK YOU CAN TRUST"', 1240, 392);
-  }), fog: false })); sign.material.color.setScalar(1.25); sign.position.set(0, 17.6, 0.4); F.add(sign);
-  bx(26.6, 6.2, 0.4, 0x14181e, 0, 17.6, 0.15, F); for (const x of [-11, -4, 4, 11]) bx(0.3, 1.4, 0.3, 0x14181e, x, 14.6, 0.2, F);
-  for (let i = 0; i < 9; i++) { if (i === 4) continue; const x = -20 + i * 5, lit = i === 1 || i === 6; bx(2.6, 1.9, 0.14, 0x14181e, x, 5.6, 0.02, F); const w = new T.Mesh(new T.PlaneGeometry(2.3, 1.6), lit ? new T.MeshBasicMaterial({ color: i === 1 ? 0x8a6a1a : 0x5a1a12, fog: false }) : std(0x06090d, 0.08, 0.6)); w.position.set(x, 5.6, 0.1); F.add(w); for (const q of [-0.6, 0, 0.6]) bx(0.05, 1.6, 0.05, 0x14181e, x + q, 5.6, 0.12, F); }
-  bx(4.4, 0.24, 2.0, 0x1a1e24, 0, 3.15, 1.0, F); bx(2.5, 2.7, 0.3, 0x14181e, 0, 1.35, 0.02, F); mesh(GEO.sphere, glow(0xffe2a8, 4), 0, 2.95, 0.5, 0.11, 0.07, 0.11, F);          // awning, doorway, lamp
-  const pool = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, color: 0xffd9a0, fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, 2.4); F.add(pool);
+  // ---------- Joey's Brilliant Weiners, from the car park: black panels and neon, the same look as the inside ----------
+  const nB = glow(BLUE, 3), nC = glow(CYAN, 2.4), dk = std(0x0e1522, 0.25, 0.9), dk2 = std(0x141c2b, 0.3, 0.85), lampM = glow(0xcfe6ff, 4);
+  const asph = tex(512, 512, 10, 8, (g) => { g.fillStyle = '#0b0e14'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 6000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(120,150,200,.05)' : 'rgba(0,0,0,.25)'; g.fillRect(rand(512), rand(512), rand(1, 3), rand(1, 3)); } for (let i = 0; i < 8; i++) { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = rand(1, 3); let x = rand(512), y = rand(512); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rand(-50, 50); y += rand(-50, 50); g.lineTo(x, y); } g.stroke(); } });
+  const lot = new T.Mesh(new T.PlaneGeometry(120, 90), new T.MeshStandardMaterial({ map: asph, roughness: 0.7, metalness: 0.2, envMapIntensity: 0.25 })); lot.rotation.x = -Math.PI / 2; lot.position.set(0, 0, 25); F.add(lot);
+  for (let i = -4; i <= 4; i++) { const ln = new T.Mesh(new T.PlaneGeometry(0.14, 5), new T.MeshBasicMaterial({ color: 0x3df2ff, transparent: true, opacity: 0.28 })); ln.rotation.x = -Math.PI / 2; ln.position.set(i * 3.2 + (i >= 0 ? 4 : -4), 0.012, 13); F.add(ln); }
+  const panel = tex(512, 512, 8, 2, (g) => { g.fillStyle = '#0a0f19'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#0d1422' : '#0b111c'; g.fillRect(6, i * 128 + 6, 500, 116); } g.strokeStyle = '#05080e'; g.lineWidth = 6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); } g.beginPath(); g.moveTo(3, 0); g.lineTo(3, 512); g.stroke(); g.fillStyle = '#16233a'; g.fillRect(60, 150, 120, 14); g.fillRect(330, 300, 90, 60); g.fillRect(380, 40, 70, 10); });
+  bx(48, 9, 22, new T.MeshStandardMaterial({ map: panel, roughness: 0.45, metalness: 0.5 }), 0, 4.5, -11, F); bx(48.3, 5, 22.3, std(0x0b111c, 0.4, 0.6), 0, 11.5, -11, F); bx(49, 0.4, 23, dk, 0, 14.2, -11, F);
+  bx(48.4, 0.14, 0.1, nB, 0, 0.12, 0.06, F); bx(48.5, 0.1, 0.1, nC, 0, 9.0, 0.22, F); bx(49.1, 0.12, 0.12, nC, 0, 14.46, 0.52, F);                 // neon along the base, the middle and the roofline
+  for (const s of [-1, 1]) bx(0.25, 14.2, 0.25, nB, s * 24.1, 7.1, 0.1, F); for (const x of [-20.5, -9.5, 9.5, 20.5]) bx(0.08, 8.7, 0.08, nB, x, 4.6, 0.06, F); for (const x of [-12, 12]) bx(8, 0.06, 0.06, nB, x, 11.6, 0.22, F);
+  const sign = new T.Mesh(new T.PlaneGeometry(26, 5.6), new T.MeshBasicMaterial({ map: canvasTex(2048, 440, (g, w, h) => { // a neon sign
+    g.fillStyle = '#04070d'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#3df2ff'; g.shadowColor = '#3df2ff'; g.shadowBlur = 26; g.lineWidth = 10; g.strokeRect(18, 18, w - 36, h - 36);
+    g.save(); g.translate(250, 225); g.rotate(-0.25); g.lineWidth = 9;                                                                          // the mascot, in neon tubing
+    g.strokeStyle = '#ffb347'; g.shadowColor = '#ff8a1f'; g.beginPath(); g.ellipse(0, 30, 190, 68, 0, 0, 7); g.stroke();
+    g.strokeStyle = '#ff5a6e'; g.shadowColor = '#ff2d5e'; g.beginPath(); g.ellipse(0, -18, 215, 52, 0, 0, 7); g.stroke();
+    g.strokeStyle = '#ffe14d'; g.shadowColor = '#ffd23c'; g.beginPath(); g.moveTo(-170, -22); for (let i = 0; i < 9; i++) g.quadraticCurveTo(-150 + i * 40, i % 2 ? -50 : 6, -130 + i * 40, -22); g.stroke();
+    g.strokeStyle = '#fff'; g.shadowColor = '#3df2ff'; g.lineWidth = 6; for (const ex of [70, 130]) { g.beginPath(); g.ellipse(ex, -44, 17, 21, 0, 0, 7); g.stroke(); } g.beginPath(); g.arc(100, -8, 30, 0.3, 2.8); g.stroke(); g.restore();
+    const neon = (str, x, y, font, col) => { g.font = font; g.textAlign = 'center'; g.shadowColor = col; g.shadowBlur = 30; g.fillStyle = col; g.fillText(str, x, y); g.fillText(str, x, y); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = 0.75; g.fillText(str, x, y); g.globalAlpha = 1; };
+    neon("Joey's", 1240, 170, 'italic 700 150px Georgia, serif', '#3df2ff'); neon('BRILLIANT WEINERS', 1240, 330, '900 128px Arial Black, Arial', '#1b7cff'); neon('PLANT No. 7  ·  FULLY AUTOMATED  ·  "A FRANK YOU CAN TRUST"', 1240, 392, '700 34px Arial', '#8fc7ff');
+  }), fog: false })); sign.material.color.setScalar(1.7); sign.position.set(0, 17.6, 0.4); F.add(sign);
+  bx(26.6, 6.2, 0.4, dk, 0, 17.6, 0.15, F); for (const x of [-11, -4, 4, 11]) bx(0.3, 1.4, 0.3, dk, x, 14.6, 0.2, F);
+  for (let i = 0; i < 9; i++) { if (i === 4) continue; const x = -20 + i * 5, lit = i === 1 ? glow(BLUE, 1.4) : i === 6 ? glow(0xff2d5e, 1.3) : i === 3 ? glow(CYAN, 0.8) : null; bx(2.6, 1.9, 0.14, dk, x, 5.6, 0.02, F); const w = new T.Mesh(new T.PlaneGeometry(2.3, 1.6), lit || std(0x06090d, 0.08, 0.6)); w.position.set(x, 5.6, 0.1); F.add(w); for (const q of [-0.6, 0, 0.6]) bx(0.05, 1.6, 0.05, dk, x + q, 5.6, 0.12, F); bx(2.6, 0.05, 0.05, nB, x, 4.6, 0.1, F); }
+  bx(4.4, 0.24, 2.0, dk, 0, 3.15, 1.0, F); bx(4.4, 0.06, 0.06, nC, 0, 3.05, 2.0, F); bx(2.5, 2.7, 0.3, dk, 0, 1.35, 0.02, F); mesh(GEO.sphere, lampM, 0, 2.95, 0.5, 0.11, 0.07, 0.11, F);   // awning, doorway, lamp
+  for (const s of [-1, 1]) bx(0.07, 2.7, 0.07, nC, s * 1.32, 1.35, 0.22, F);
+  const pool = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, 2.4); F.add(pool);
   intro.exitLight = bx(2.2, 2.5, 0.05, glow(0xffffff, 3), 0, 1.25, -0.2, F); intro.exitLight.visible = false; intro.fd = [];
-  for (const s of [-1, 1]) { const hg = new T.Group(); hg.position.set(s * 1.1, 0, 0.2); F.add(hg); bx(1.08, 2.46, 0.07, std(0x4a5560, 0.4, 0.8), -s * 0.55, 1.23, 0, hg); bx(0.36, 0.5, 0.02, std(0x070a0e, 0.1, 0.5), -s * 0.55, 1.7, 0.04, hg); bx(0.05, 0.5, 0.05, std(0xc8ccd4, 0.2, 1), -s * 0.98, 1.1, 0.07, hg); intro.fd.push(hg); }
-  const plate = new T.Mesh(new T.PlaneGeometry(1.5, 0.3), new T.MeshBasicMaterial({ map: canvasTex(512, 100, (g) => { g.fillStyle = '#d8d2c0'; g.fillRect(0, 0, 512, 100); g.fillStyle = '#1a1a1a'; g.font = '900 52px Arial'; g.textAlign = 'center'; g.fillText('STAFF ENTRANCE', 256, 68); }), fog: false })); plate.material.color.setScalar(0.6); plate.position.set(0, 2.72, 0.19); F.add(plate);
-  const haz = tex(64, 64, 6, 1, (g) => { g.fillStyle = '#111'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e0b400'; g.beginPath(); g.moveTo(0, 64); g.lineTo(32, 64); g.lineTo(64, 0); g.lineTo(32, 0); g.fill(); });
-  for (const s of [-1, 1]) { bx(6, 4.2, 0.2, new T.MeshStandardMaterial({ map: tin, roughness: 0.5, metalness: 0.6 }), s * 15, 2.5, 0.05, F); bx(6.4, 0.3, 0.3, new T.MeshStandardMaterial({ map: haz, roughness: 0.6 }), s * 15, 0.5, 0.2, F); bx(7, 1.0, 2.2, 0x1e2228, s * 15, 0.5, 1.2, F);
-    mesh(GEO.cyl, std(0x3a3f47, 0.6, 0.5), s * 17, 20, -9, 1.15, 14, 1.15, F); for (const y of [24.5, 26.2]) mesh(GEO.cyl, std(0x8a1a16, 0.6, 0.2), s * 17, y, -9, 1.19, 0.7, 1.19, F); const bl = mesh(GEO.sphere, glow(0xff2a1a, 4), s * 17, 27.3, -9, 0.2, 0.2, 0.2, F); (intro.blink = intro.blink || []).push(bl);
-    bx(0.16, 7, 0.16, 0x14181e, s * 8.5, 3.5, 15, F); bx(1.6, 0.12, 0.16, 0x14181e, s * 7.8, 7, 15, F); mesh(GEO.sphere, glow(0xffe2a8, 4), s * 7.1, 6.9, 15, 0.2, 0.1, 0.2, F);                 // car park lamps
+  for (const s of [-1, 1]) { const hg = new T.Group(); hg.position.set(s * 1.1, 0, 0.2); F.add(hg); bx(1.08, 2.46, 0.07, std(0x151f31, 0.25, 0.9), -s * 0.55, 1.23, 0, hg); bx(0.36, 0.5, 0.02, glow(BLUE, 1.1), -s * 0.55, 1.7, 0.04, hg); bx(0.03, 2.46, 0.02, glow(CYAN, 3), -s * 1.06, 1.23, 0.04, hg); bx(0.05, 0.5, 0.05, std(0xc8ccd4, 0.2, 1), -s * 0.9, 1.1, 0.07, hg); bx(0.8, 0.03, 0.02, nB, -s * 0.55, 0.5, 0.04, hg); intro.fd.push(hg); }
+  const plate = new T.Mesh(new T.PlaneGeometry(1.5, 0.3), new T.MeshBasicMaterial({ map: canvasTex(512, 100, (g) => { g.fillStyle = '#05080e'; g.fillRect(0, 0, 512, 100); g.fillStyle = '#3df2ff'; g.shadowColor = '#3df2ff'; g.shadowBlur = 14; g.font = '900 52px Arial'; g.textAlign = 'center'; g.fillText('STAFF ENTRANCE', 256, 68); }), fog: false })); plate.material.color.setScalar(1.5); plate.position.set(0, 2.72, 0.19); F.add(plate);
+  const stripeB = tex(256, 64, 3, 1, (g) => { g.fillStyle = '#10161f'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1b7cff'; for (let x = -64; x < 256; x += 48) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 24, 64); g.lineTo(x + 56, 0); g.lineTo(x + 32, 0); g.fill(); } });
+  const stripeM = new T.MeshStandardMaterial({ map: stripeB, roughness: 0.4, metalness: 0.6, emissiveMap: stripeB, emissive: new T.Color(0x3366ff), emissiveIntensity: 0.9 });
+  const fenceT = tex(64, 64, 40, 3, (g) => { g.strokeStyle = 'rgba(61,242,255,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke(); });
+  for (const s of [-1, 1]) {
+    bx(6, 4.2, 0.2, dk2, s * 15, 2.5, 0.05, F); const sh = new T.Mesh(new T.PlaneGeometry(6, 4.2), holoMat(BLUE, 3, 1.5, 0.5)); sh.position.set(s * 15, 2.5, 0.2); F.add(sh);                  // loading docks sealed with holo shields
+    bx(6.4, 0.3, 0.3, stripeM, s * 15, 0.5, 0.25, F); bx(7, 1.0, 2.2, dk, s * 15, 0.5, 1.2, F); bx(7, 0.06, 0.06, nC, s * 15, 1.02, 2.28, F);
+    mesh(GEO.cyl, dk, s * 17, 20, -9, 1.15, 14, 1.15, F); for (const y of [15, 19, 23, 26.6]) { const t = new T.Mesh(new T.TorusGeometry(1.2, 0.07, 8, 32), y > 26 ? nB : nC); t.rotation.x = Math.PI / 2; t.position.set(s * 17, y, -9); F.add(t); }   // stacks
+    const bl = mesh(GEO.sphere, glow(0xff2a1a, 4), s * 17, 27.3, -9, 0.2, 0.2, 0.2, F); (intro.blink = intro.blink || []).push(bl);
+    bx(0.16, 7, 0.16, dk, s * 8.5, 3.5, 15, F); bx(1.6, 0.12, 0.16, dk, s * 7.8, 7, 15, F); mesh(GEO.sphere, lampM, s * 7.1, 6.9, 15, 0.2, 0.1, 0.2, F); bx(0.05, 6.4, 0.05, nB, s * 8.5, 3.4, 15.1, F);       // car park lamps
     const lp = new T.Mesh(new T.PlaneGeometry(11, 11), pool.material); lp.rotation.x = -Math.PI / 2; lp.position.set(s * 7.1, 0.02, 15); F.add(lp);
-    const fence = new T.Mesh(new T.PlaneGeometry(40, 3), new T.MeshBasicMaterial({ map: tex(64, 64, 40, 3, (g) => { g.strokeStyle = 'rgba(150,160,170,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke(); }), transparent: true, side: T.DoubleSide, opacity: 0.5 })); fence.rotation.y = Math.PI / 2; fence.position.set(s * 26, 1.5, 20); F.add(fence); for (let z = 0; z <= 40; z += 5) bx(0.1, 3.1, 0.1, 0x3a3f47, s * 26, 1.55, z, F); }
-  bx(2.6, 3, 6, 0x8f9498, -17, 2.2, 6, F); bx(2.4, 2.1, 2, 0x6a1c18, -17, 1.55, 10.1, F); bx(2.2, 0.8, 0.06, std(0x0a0e14, 0.1, 0.6), -17, 2.1, 11.12, F); for (const [x, z] of [[-18.2, 4.4], [-15.8, 4.4], [-18.2, 9.8], [-15.8, 9.8]]) mesh(GEO.cyl, black, x, 0.45, z, 0.45, 0.3, 0.45, F).rotation.z = Math.PI / 2;   // a delivery truck
+    const fence = new T.Mesh(new T.PlaneGeometry(40, 3), new T.MeshBasicMaterial({ map: fenceT, transparent: true, side: T.DoubleSide, opacity: 0.4 })); fence.rotation.y = Math.PI / 2; fence.position.set(s * 26, 1.5, 20); F.add(fence); for (let z = 0; z <= 40; z += 5) bx(0.1, 3.1, 0.1, dk, s * 26, 1.55, z, F);
+  }
+  bx(2.6, 3, 6, dk2, -17, 2.2, 6, F); bx(2.4, 2.1, 2, dk, -17, 1.55, 10.1, F); bx(2.2, 0.8, 0.06, glow(BLUE, 0.6), -17, 2.1, 11.12, F); bx(0.06, 0.1, 6, nC, -15.68, 1.2, 6, F); for (const x of [-17.9, -16.1]) bx(0.3, 0.14, 0.05, glow(0xff2d2d, 3), x, 1.0, 2.98, F);   // a delivery truck
+  for (const [x, z] of [[-18.2, 4.4], [-15.8, 4.4], [-18.2, 9.8], [-15.8, 9.8]]) mesh(GEO.cyl, black, x, 0.45, z, 0.45, 0.3, 0.45, F).rotation.z = Math.PI / 2;
   for (const [x, z, r] of [[3.5, 9, 2.2], [-5, 17, 3], [9, 21, 1.8]]) { const pd = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshStandardMaterial({ color: 0x05070a, roughness: 0.04, metalness: 0.9, envMapIntensity: 0.6 })); pd.rotation.x = -Math.PI / 2; pd.scale.y = 0.6; pd.position.set(x, 0.016, z); F.add(pd); }
-  bx(2.4, 1.5, 1.4, 0x1f3a2a, 9, 0.75, 1.6, F); for (let i = 0; i < 3; i++) bx(1.3, 0.14, 1.1, 0x6a5238, 12.2, 0.07 + i * 0.15, 1.8, F).rotation.y = i * 0.2;                             // a skip and some pallets
+  for (const [x, q] of [[9, 1.8], [11.4, 1.3]]) { bx(q, q, q, std(0x121b2b, 0.35, 0.8), x, q / 2, 1.6, F); bx(q * 0.7, 0.06, q * 0.7, nB, x, q + 0.03, 1.6, F); }                                  // crates
   const mn = new T.Mesh(new T.CircleGeometry(3, 32), new T.MeshBasicMaterial({ color: 0xdfe8f5, fog: false })); mn.position.set(-26, 44, -80); F.add(mn); const mh = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false, color: 0x6f86b8, fog: false })); mh.position.set(-26, 44, -79); F.add(mh);
 }
 /* ---------- the flashback: five still pictures ---------- */
@@ -3128,11 +3154,11 @@ function drawPanel(i, g) {
 function talkStep(c, lines, dt) { // types a conversation into the dialogue box; true when it is finished
   if (c.li === undefined) { c.li = -1; c.lt = 0.6; c.ch = 0; c.shown = -1; G.skip = false; }
   c.lt -= dt; c.ch += dt * 34; const cur = lines[c.li];
-  if (cur) { const n = Math.min(cur[1].length, Math.floor(c.ch)); if (n !== c.shown) { c.shown = n; $('dlgTxt').textContent = cur[1].slice(0, n); if (n % 2 === 0 && n < cur[1].length && /\w/.test(cur[1][n]) && A.ctx) voiceAt(A.ctx.currentTime, 'sawtooth', cur[0] ? 55 + Math.floor(rand(7)) : 36 + Math.floor(rand(5)), 0.085, cur[0] ? 0.05 : 0.04, cur[0] ? 1400 : 420, cur[0] ? 900 : 300, rand(-20, 20), 0.012); } }
+  if (cur) { const n = Math.min(cur[1].length, Math.floor(c.ch)); if (n !== c.shown) { c.shown = n; $('dlgTxt').textContent = cur[1].slice(0, n); if (n % 2 === 0 && n < cur[1].length && /\w/.test(cur[1][n])) speak(cur[0]); } }
   if (G.skip && cur && c.shown < cur[1].length) c.ch = 999;
   else if (c.lt <= 0 || (G.skip && cur)) {
     c.li++; c.ch = 0; c.shown = -1; const nx = lines[c.li];
-    if (nx) { c.lt = 1.7 + nx[1].length * 0.06; $('dlgWho').textContent = nx[0] ? 'YOU' : '? ? ?'; $('dlg').className = nx[0] ? 'you' : 'boss'; $('dlgTxt').textContent = ''; }
+    if (nx) { c.lt = nx[2] || 1.7 + nx[1].length * 0.06; $('dlgWho').textContent = ['? ? ?', 'YOU', 'LOUDSPEAKER'][nx[0]]; $('dlg').className = nx[0] === 1 ? 'you' : 'boss'; $('dlgTxt').textContent = ''; }
     else { $('dlg').className = 'hidden'; c.li = undefined; G.skip = false; return true; }
   }
   G.skip = false; return false;
@@ -3142,15 +3168,73 @@ function startIntro() {
   buildIntro(); setLights('house'); intro.H.visible = true; intro.F.visible = false; intro.hands.visible = true; intro.slip.visible = false; intro.fig.visible = true; intro.fig.position.set(5.75, -0.14, -1.5); intro.fig.rotation.y = -Math.PI / 2; intro.exitLight.visible = false;
   G.cine = { kind: 'intro', s: 0, st: 0, t: 0, fs: 0 }; document.body.classList.add('cine', 'intro'); $('cineName').textContent = ''; $('cineSub').textContent = ''; setSong(null); show($('btnSkip'), true); fade(1, '#000'); setTimeout(() => fade(0), 60);
 }
-function finishIntro() {
+function finishIntro(skip) {
   if (!G.cine || G.cine.kind !== 'intro') return;
-  intro.H.visible = false; intro.F.visible = false; intro.hands.visible = false; setLights('game'); endCineNow(); document.body.classList.remove('intro'); G.dialog = false;
-  show($('slip'), false); show($('flash'), false); show($('btnSkip'), false); $('dlg').className = 'hidden'; camera.fov = 75; camera.updateProjectionMatrix();
-  Object.assign(P, { x: 0, y: 0, z: 6, yaw: 0, pitch: 0 }); fade(1, '#fff'); setTimeout(() => fade(0), 120); setSong(calmSong()); showMsg('WELCOME TO THE FACILITY', 3); refreshBreak(); lock(); save();
+  intro.H.visible = false; intro.F.visible = false; intro.hands.visible = false; setLights('game'); document.body.classList.remove('intro'); G.dialog = false;
+  show($('slip'), false); show($('flash'), false); $('dlg').className = 'hidden'; camera.fov = 75; camera.updateProjectionMatrix();
+  Object.assign(P, { x: 0, y: 0, z: 6, yaw: 0, pitch: 0 }); fade(1, '#fff'); setTimeout(() => fade(0), 120);
+  G.cine = { kind: 'pa', t: 0 }; if (skip) { endPA(true); return; }
+  SFX.feedback();
+}
+function endPA(gesture) {
+  if (!G.cine || G.cine.kind !== 'pa') return;
+  endCineNow(); show($('btnSkip'), false); $('dlg').className = 'hidden'; pa.led.visible = false; camera.fov = 75; camera.updateProjectionMatrix();
+  setSong(calmSong()); refreshBreak(); save(); startTutorial();
+  if (gesture) lock(); else if (!isTouch) showMsg('CLICK TO TAKE CONTROL', 4);
+}
+// the loudspeaker on the back wall
+const pa = new T.Group(); pa.position.set(14, 10.6, -HZ + 0.9); pa.rotation.x = 0.22; mainWorld.add(pa);
+{ const metal = std(0xb8c2d0, 0.3, 0.9, { side: T.DoubleSide }), dk = std(0x0e1522, 0.3, 0.9);
+  pa.horn = new T.Mesh(new T.CylinderGeometry(0.8, 0.16, 1.2, 32, 1, true), metal); pa.horn.rotation.x = Math.PI / 2; pa.horn.position.z = 0.6; pa.add(pa.horn);
+  const rim = new T.Mesh(new T.TorusGeometry(0.8, 0.05, 10, 40), std(0x8a96a8, 0.25, 0.95)); rim.position.z = 1.2; pa.add(rim);
+  const drv = mesh(GEO.cyl, dk, 0, 0, -0.2, 0.24, 0.5, 0.24, pa); drv.rotation.x = Math.PI / 2; box(0.2, 0.2, 0.7, dk, 0, 0, -0.7, pa); box(0.7, 0.9, 0.08, dk, 0, 0, -0.95, pa);
+  const cone = mesh(GEO.cyl, std(0x05070a, 0.8, 0), 0, 0, 0.12, 0.2, 0.04, 0.2, pa); cone.rotation.x = Math.PI / 2;
+  pa.led = mesh(GEO.sphere, glow(0xff2d2d, 4), 0.42, 0.62, -0.5, 0.06, 0.06, 0.06, pa); pa.led.visible = false;
+  for (const s of [-1, 1]) { const st = box(0.04, 0.04, 1.1, std(0x8a96a8, 0.25, 0.95), s * 0.45, -0.3, 0.3, pa); st.rotation.x = 0.55; } }
+const PA_AT = new T.Vector3(14, 10.6, -HZ + 1.9), PA_A = new T.Vector3(15.9, 10.0, -HZ + 5.8), PA_B = new T.Vector3(9, 17.5, 21), PA_T = new T.Vector3(0, 3.5, -6);
+CINES.pa = (c, dt) => { // the voice over the loudspeaker, a look at the whole place, then you are in
+  c.t += dt; vm.visible = false; suckVM.visible = false;
+  if (!c.done && c.t > 1.9 && talkStep(c, PA_LINES, dt)) { c.done = true; c.et = 0; }
+  const talking = !c.done && c.li >= 0, wide = c.done || c.li >= 3;
+  c.zk = clamp((c.zk || 0) + (wide ? dt / 3 : 0), 0, 1); const k = smooth(c.zk);
+  pa.led.visible = talking && Math.sin(c.t * 30) > -0.3; pa.horn.scale.setScalar(1 + (talking ? Math.sin(c.t * 70) * 0.012 : 0));
+  v1.lerpVectors(PA_A, PA_B, k); v1.x += Math.sin(c.t * 0.5) * 0.15 * (1 - k); v2.lerpVectors(PA_AT, PA_T, k); let fov = lerp(40, 72, k);
+  if (c.done) { c.et += dt; const e = smooth(c.et / 2.2); v1.lerp(v3.set(P.x, 1.7, P.z), e); v2.lerp(v3.set(0, 1.7, -20), e); fov = lerp(fov, 75, e); if (c.et > 2.2) { endPA(false); return; } }
+  camera.position.copy(v1); camera.lookAt(v2); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+};
+/* ---------- the first-wave tutorial ---------- */
+const tutArrow = new T.Mesh(new T.ConeGeometry(0.7, 1.6, 4), glow(0xffd23c, 2.5)); tutArrow.rotation.x = Math.PI; tutArrow.visible = false; scene.add(tutArrow);
+const TUT = [
+  ['MOVE', () => isTouch ? 'Use the left stick to walk and drag the screen to look around. Push the stick all the way to sprint.' : 'Click the game, then use W A S D to walk and the MOUSE to look. SPACE jumps and holding SHIFT sprints. Take a few steps.'],
+  ['START THE LINE', () => (isTouch ? 'Tap START WAVE at the top of the screen.' : 'Press ENTER to start the wave.') + ' Hot dogs will drop out of the glass tube in front of you.'],
+  ['KILL THE HOT DOGS', () => 'Chase one down and hold ' + (isTouch ? 'the FIRE button' : 'LEFT CLICK') + ' to punch it. These first ones run away from you. Later ones fight back.'],
+  ['SUCK UP THE BODY', () => (isTouch ? 'Tap the HAND button' : 'Press E') + ' to pull out your sucker gun, walk up to the body and hold ' + (isTouch ? 'FIRE' : 'LEFT CLICK') + '. The counter on the gun shows how many you are carrying.'],
+  ['FEED THE SHREDDER', () => 'Follow the arrow to the orange SHREDDER, aim at its mouth and hold ' + (isTouch ? 'the BLAST button' : 'RIGHT CLICK') + '. It turns every hot dog into a can and drops it behind the blue shield.'],
+  ['FINISH THE WAVE', () => (isTouch ? 'Tap the HAND button' : 'Press E') + ' to switch back to your fists and deal with the rest. The shield only comes down when every hot dog is dead.'],
+  ['SELL YOUR CANS', () => 'The shield is down. Shred any bodies you have left, then go behind the shredder, suck up the cans, aim at the glowing SELL hole in the back wall and hold ' + (isTouch ? 'BLAST' : 'RIGHT CLICK') + '.'],
+  ['UPGRADE', () => (isTouch ? 'Tap UPGRADES' : 'Press U') + ' to open the upgrade tree and spend what you earned on damage, weapons, health and more.'],
+  ['YOU ARE READY', () => 'Start the next wave when you like. Earn $200,000 and pay off your debt at the EXIT door upstairs.' + (isTouch ? '' : ' Number keys switch weapons and R reloads.')],
+];
+function startTutorial() { if (G.wave !== 1 || G.won) return; G.tut = { step: 0, t: 0, moved: 0, px: P.x, pz: P.z, k0: G.kills, s0: G.sold, shown: -1 }; }
+function updateTut(dt) {
+  const t = G.tut; if (!t) return; t.t += dt; t.moved += Math.hypot(P.x - t.px, P.z - t.pz); t.px = P.x; t.pz = P.z;
+  const hasDog = P.carry.some(c => !c.k), hasCan = P.carry.some(c => c.k), next = n => { t.step = n === undefined ? t.step + 1 : n; t.t = 0; SFX.buy(); }; let ax = null;
+  const nothingLeft = !corpses.length && !hasDog && G.inBreak && !dogs.length;
+  if (t.step === 0) { if (t.moved > 10 || t.t > 14) next(); }
+  else if (t.step === 1) { if (!G.inBreak) next(); }
+  else if (t.step === 2) { ax = [TUBE.x, 3.4, TUBE.z + 3]; if (G.kills > t.k0) next(); }
+  else if (t.step === 3) { const c = corpses.find(q => q.rest) || corpses[0]; if (c) ax = [c.x, c.y + 1.8, c.z]; if (hasDog) next(); else if (nothingLeft && t.t > 2) next(6); }
+  else if (t.step === 4) { ax = [INTAKE.x, INTAKE.y + 2.4, INTAKE.z - 0.6]; if (!hasDog && cans.length + SHRED.queue.length > 0) next(); else if (nothingLeft && t.t > 2) next(6); }
+  else if (t.step === 5) { if (G.inBreak) next(); }
+  else if (t.step === 6) { ax = hasCan ? [HOLE.x, 6.3, HZ - 1.3] : hasDog || corpses.length ? [INTAKE.x, INTAKE.y + 2.4, INTAKE.z - 0.6] : [SHRED.x, 3.6, SHRED.z + 3.6]; if (G.sold > t.s0) next(); }
+  else if (t.step === 7) { if (G.treeOpen || !G.inBreak) next(); }
+  else if (!G.treeOpen && t.t > 10) { G.tut = null; tutArrow.visible = false; return; }
+  if (t.shown !== t.step) { t.shown = t.step; $('tutStep').textContent = 'TUTORIAL ' + (t.step + 1) + ' / ' + TUT.length + (isTouch ? '' : '  ·  T to skip'); $('tutTitle').textContent = TUT[t.step][0]; $('tutTxt').textContent = TUT[t.step][1](); }
+  tutArrow.visible = !!ax && G.level === 'main'; if (ax) { tutArrow.position.set(ax[0], ax[1] + Math.sin(G.time * 4) * 0.3, ax[2]); tutArrow.rotation.y = G.time * 2; }
 }
 const introCam = (x, y, z, yaw, pitch, roll) => { camera.position.set(x, IY + y, z); camera.rotation.set(pitch, yaw, roll || 0); };
 const introNext = (c, s) => { c.s = s === undefined ? c.s + 1 : s; c.st = 0; c.li = undefined; };
-function introChoose(more) { const c = G.cine; if (!c || c.kind !== 'intro' || c.s !== 6) return; G.dialog = false; show($('slip'), false); intro.slip.visible = false; lock(); SFX.click(); introNext(c, more ? 7 : 9); }
+function introChoose(more) { const c = G.cine; if (!c || c.kind !== 'intro' || c.s !== 6) return; G.dialog = false; show($('slip'), false); intro.slip.visible = false; SFX.click(); introNext(c, more ? 7 : 9); }
 CINES.intro = (c, dt) => {
   c.t += dt; c.st += dt; const st = c.st, t = c.t, I = intro; vm.visible = false; suckVM.visible = false;
   if (c.s < 11) { // the television flickers the whole time you are in the house
@@ -3158,7 +3242,7 @@ CINES.intro = (c, dt) => {
     I.tv.material.color.lerp(c.tvC, dt * 9); I.tvGlow.material.color.copy(I.tv.material.color); sun.color.copy(I.tv.material.color); sun.intensity = 0.55 + I.tv.material.color.b * 0.7;
     if (c.s < 3 && Math.random() < dt * 2.2 && A.ctx) voiceAt(A.ctx.currentTime, 'sawtooth', 50 + Math.floor(rand(12)), 0.09, 0.012, 900, 500);   // the TV muttering away
     if (c.s >= 3 && Math.random() < dt * 0.9) SFX.cricket();
-    I.hinge.rotation.y = c.s < 3 ? 0 : c.s === 3 ? smooth((st - 0.5) / 1.3) * 1.75 : 1.75;
+    I.hinge.rotation.y = c.s < 3 ? 0 : c.s === 3 ? smooth((st - 1.25) / 1.3) * 1.75 : 1.75;
   }
   const R = I.R, L = I.L, bob = Math.sin(t * 1.3) * 0.004;
   R.position.set(0.3, -0.7, -0.4); L.position.set(-0.3, -0.7, -0.4); R.rotation.set(0.2, 0.1, -1.4); L.rotation.set(0.2, -0.1, 1.4);   // hands stay out of sight unless a scene raises them
@@ -3172,32 +3256,38 @@ CINES.intro = (c, dt) => {
     const k = smooth((st - 0.7) / 1.0); introCam(0.15, 1.02 + bob, 1.32, -1.0 * k, -0.12 + 0.1 * k, 0.09 * (1 - k)); R.position.set(0.17, -0.23 - k * 0.25, -0.44); R.rotation.set(0.25, 0.12, -1.25); L.position.set(-0.24, -0.33 - k * 0.25, -0.38); L.rotation.set(0.5, -0.3, 0.6);
     if (st > 2.3) introNext(c);
   } else if (c.s === 2) { // up off the couch and across the room
-    const up = smooth(st / 1.1), w = clamp((st - 0.9) / 3.4, 0, 1), pts = [[0.15, 1.32], [0.95, 0.78], [2.5, -0.55], [3.55, -1.5]], seg = Math.min(2, Math.floor(w * 3)), f = smooth(w * 3 - seg), a = pts[seg], b = pts[seg + 1];
+    const up = smooth(st / 1.1), w = clamp((st - 0.9) / 3.4, 0, 1), pts = [[0.15, 1.32], [0.95, 0.78], [2.5, -0.55], [DX, DZ]], seg = Math.min(2, Math.floor(w * 3)), f = smooth(w * 3 - seg), a = pts[seg], b = pts[seg + 1];
     const x = lerp(a[0], b[0], f), z = lerp(a[1], b[1], f), step = w > 0 && w < 1 ? Math.abs(Math.sin(st * 6.5)) * 0.035 : 0;
     introCam(x, lerp(1.02, 1.62, up) + step, z, lerp(-1.0, -Math.PI / 2, smooth(w * 1.3)), 0, 0); R.position.set(0.3, -0.5, -0.4); L.position.set(-0.3, -0.5, -0.4); I.remote.visible = false;
     if (w > 0 && w < 1 && (c.fs -= dt) <= 0) { c.fs = 0.48; SFX.step(); }
     if (st > 4.5) introNext(c);
-  } else if (c.s === 3) { // your hand on the knob
-    introCam(3.55, 1.62, -1.5, -Math.PI / 2, 0, 0); const r = Math.sin(clamp(st / 1.5, 0, 1) * Math.PI); R.position.set(0.22, -0.3 + r * 0.06, -0.42 - r * 0.2); R.rotation.set(0.2, 0.1, -1.4);
-    if (!c.cr && st > 0.45) { c.cr = true; SFX.creak(); }
-    if (st > 2.2) introNext(c);
-  } else if (c.s === 4) { introCam(3.55, 1.62 + bob, -1.5, -Math.PI / 2 + Math.sin(t * 0.5) * 0.015, 0.01, 0); R.position.set(0.3, -0.5, -0.4); if (talkStep(c, NOTE_LINES, dt)) introNext(c); }
-  else if (c.s === 5) { // he holds out a slip of paper; you take it
-    introCam(3.55, 1.62 + bob, -1.5, -Math.PI / 2, 0.04 * smooth(st / 1.4), 0);
-    const give = smooth(st / 1.3), take = smooth((st - 1.3) / 1.2); I.figArm.rotation.z = -give * 1.25 * (1 - take * 0.6);
-    I.slip.visible = true; I.slip.rotation.set(-0.3 - take * 0.2, -Math.PI / 2, 0); I.slip.position.set(lerp(lerp(5.5, 4.65, give), 3.95, take), lerp(lerp(1.0, 1.32, give), 1.5, take), -1.5 + (1 - take) * 0.12); I.slip.material.color.setScalar(0.5 + take * 0.4);
-    R.position.set(lerp(0.3, 0.06, take), lerp(-0.5, -0.2, take), lerp(-0.4, -0.46, take)); R.rotation.set(0.5, 0.1, -1.0);
-    if (st > 2.9) { I.slip.visible = false; G.dialog = true; show($('slip'), true); if (document.pointerLockElement) document.exitPointerLock(); SFX.rustle(); introNext(c); }
-  } else if (c.s === 6) { introCam(3.55, 1.62 + bob, -1.5, -Math.PI / 2, 0.04, 0); I.figArm.rotation.z = lerp(I.figArm.rotation.z, 0, dt * 3); }   // waiting on your answer
+  } else if (c.s === 3) { // reach down, take hold of the handle, turn it and pull the door open
+    const rk = smooth(st / 0.85), go = smooth((st - 2.0) / 0.5), lookK = rk * (1 - go), tw = Math.sin(clamp((st - 0.9) / 0.4, 0, 1) * Math.PI) * 0.5;
+    introCam(DX, 1.62, DZ, -Math.PI / 2 + 0.14 * lookK, -0.36 * lookK, 0);
+    I.H.updateMatrixWorld(true); I.knob.getWorldPosition(v1); reach(R, v1, lookK, -1.4 - tw, 0.05, 0, 0.03);
+    if (!c.ck && st > 0.95) { c.ck = true; SFX.click(); } if (!c.cr && st > 1.25) { c.cr = true; SFX.creak(); }
+    if (st > 3.0) introNext(c);
+  } else if (c.s === 4) { introCam(DX, 1.62 + bob, DZ, -Math.PI / 2 + Math.sin(t * 0.5) * 0.015, 0.01, 0); R.position.set(0.3, -0.5, -0.4); if (talkStep(c, NOTE_LINES, dt)) introNext(c); }
+  else if (c.s === 5) { // he steps up and holds out a slip of paper; you reach out and take it from his hand
+    const give = smooth(st / 1.2), rk = smooth((st - 1.1) / 0.8), pull = smooth((st - 2.1) / 0.9);
+    introCam(DX, 1.62 + bob, DZ, -Math.PI / 2, lerp(-0.2 * give, 0.04, pull), 0);
+    I.fig.position.x = lerp(5.75, 5.05, smooth(st / 1.0)); I.figArm.rotation.x = -give * 1.3 * (1 - pull * 0.9);
+    I.H.updateMatrixWorld(true); I.figHand.getWorldPosition(v1); if (pull > 0 && !c.gw) c.gw = v1.clone();
+    reach(R, c.gw || v1, rk, -1.25, 0.06, 0, 0.02);
+    if (c.gw) { R.position.lerp(v2.set(0.1, -0.2, -0.46), pull); v2.set(R.position.x - 0.07, R.position.y + 0.04, R.position.z - 0.02); camera.localToWorld(v2); } else v2.copy(v1);   // once you have it, it comes back with your hand
+    I.slip.visible = st > 0.2; I.slip.position.set(v2.x, v2.y - IY, v2.z); I.slip.rotation.set(-0.25 - pull * 0.25, -Math.PI / 2, 0); I.slip.material.color.setScalar(0.45 + pull * 0.45);
+    if (!c.grab && st > 1.95) { c.grab = true; SFX.rustle(); }
+    if (st > 3.1) { I.slip.visible = false; G.dialog = true; show($('slip'), true); if (document.pointerLockElement) document.exitPointerLock(); introNext(c); }
+  } else if (c.s === 6) { introCam(DX, 1.62 + bob, DZ, -Math.PI / 2, 0.04, 0); I.figArm.rotation.x = lerp(I.figArm.rotation.x, 0, dt * 3); }   // waiting on your answer
   else if (c.s === 7) { // "tell me more": what happened at the plant
-    introCam(3.55, 1.62, -1.5, -Math.PI / 2, 0.04, 0); R.position.set(0.3, -0.5, -0.4);
+    introCam(DX, 1.62, DZ, -Math.PI / 2, 0.04, 0); R.position.set(0.3, -0.5, -0.4);
     const n = Math.floor(st / 3.7);
     if (n !== c.pn) { c.pn = n; if (n >= 5) { show($('flash'), false); introNext(c); return; } show($('flash'), true); const cv = $('flashCv'); drawPanel(n, cv.getContext('2d')); cv.style.animation = 'none'; void cv.offsetWidth; cv.style.animation = 'kb' + (n % 2) + ' 3.9s linear forwards'; $('flashCap').textContent = PANEL_TEXT[n]; if (n === 0) SFX.drone(); else SFX.sting(); if (n === 1 || n === 3) SFX.drone(); }
-  } else if (c.s === 8) { introCam(3.55, 1.62 + bob, -1.5, -Math.PI / 2 + Math.sin(t * 0.5) * 0.015, 0.01, 0); if (talkStep(c, MORE_LINES, dt)) introNext(c); }
-  else if (c.s === 9) { introCam(3.55, 1.62 + bob, -1.5, -Math.PI / 2, 0.01, 0); R.position.set(0.3, -0.5, -0.4); if (talkStep(c, [[0, 'Great.']], dt)) introNext(c); }
+  } else if (c.s === 8) { introCam(DX, 1.62 + bob, DZ, -Math.PI / 2 + Math.sin(t * 0.5) * 0.015, 0.01, 0); if (talkStep(c, MORE_LINES, dt)) introNext(c); }
+  else if (c.s === 9) { introCam(DX, 1.62 + bob, DZ, -Math.PI / 2, 0.01, 0); R.position.set(0.3, -0.5, -0.4); if (talkStep(c, [[0, 'Great.']], dt)) introNext(c); }
   else if (c.s === 10) { // he turns and walks off into the dark
-    introCam(3.55 + smooth(st / 2) * 0.5, 1.62 + bob, -1.5, -Math.PI / 2, 0.01, 0);
-    I.fig.rotation.y = -Math.PI / 2 + smooth(st / 0.8) * Math.PI; I.fig.position.x = 5.75 + Math.max(0, st - 0.7) * 1.5; I.fig.position.y = -0.14 + Math.abs(Math.sin(st * 5)) * 0.03 * (st > 0.7 ? 1 : 0);
+    introCam(DX + smooth(st / 2) * 0.5, 1.62 + bob, DZ, -Math.PI / 2, 0.01, 0);
+    I.fig.rotation.y = -Math.PI / 2 + smooth(st / 0.8) * Math.PI; I.fig.position.x = 5.05 + Math.max(0, st - 0.7) * 1.5; I.fig.position.y = -0.14 + Math.abs(Math.sin(st * 5)) * 0.03 * (st > 0.7 ? 1 : 0);
     if (!c.w1 && st > 1.3) { c.w1 = true; $('dlgWho').textContent = 'YOU'; $('dlg').className = 'you'; $('dlgTxt').textContent = 'Wait!'; if (A.ctx) for (let k = 0; k < 4; k++) voiceAt(A.ctx.currentTime + k * 0.06, 'sawtooth', 60 + k, 0.09, 0.06, 1500, 900); R.position.set(0.2, -0.22, -0.5); }
     if (!c.w2 && st > 2.7) { c.w2 = true; $('dlgWho').textContent = ''; $('dlgTxt').textContent = 'No answer.'; }
     if (st > 3.6) fade(1, '#fff');
@@ -3215,7 +3305,8 @@ CINES.intro = (c, dt) => {
     if (st > 1.5) fade(1, '#fff'); if (st > 2.6) finishIntro();
   }
 };
-$('btnSkip').onclick = () => finishIntro();
+$('btnSkip').onclick = () => { if (G.cine && G.cine.kind === 'pa') endPA(true); else finishIntro(true); };
+$('tutSkip').onclick = () => { G.tut = null; tutArrow.visible = false; };
 $('btnIn').onclick = () => introChoose(false);
 $('btnMore').onclick = () => introChoose(true);
 
@@ -3223,7 +3314,7 @@ $('btnMore').onclick = () => introChoose(true);
 let everLocked = false, noLock = false;
 function lockFail() { if (!everLocked) noLock = true; }
 function lock() {
-  if (isTouch || G.state !== 'play' || document.pointerLockElement === canvas) return;
+  if (isTouch || G.state !== 'play' || document.pointerLockElement === canvas || (G.cine && (G.cine.kind === 'intro' || G.cine.kind === 'pa'))) return;   // the mouse stays free during the opening so you can click Skip
   try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(lockFail); } catch (e) { lockFail(); }
 }
 document.addEventListener('pointerlockerror', lockFail);
@@ -3245,6 +3336,8 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyE') toggleSucker();
     if (e.code === 'KeyF') interact();
+    if (e.code === 'KeyT' && G.tut) { G.tut = null; tutArrow.visible = false; }
+    if (e.code === 'Escape' && G.cine) { if (G.cine.kind === 'intro') finishIntro(true); else if (G.cine.kind === 'pa') endPA(true); }
     if (e.code === 'KeyQ') sauceBomb();
     if (e.code === 'KeyX' || e.code === 'ControlLeft') tryDash();
     if (e.code === 'Backspace') restartNow();
@@ -3375,7 +3468,7 @@ function jumpToWave(n) { // owner's tool: skip straight to the break before any 
   if (G.state !== 'play' || G.cine) return;
   clearDogs(); clearCorpses(); cans.length = 0; SHRED.queue.length = 0; clearSplats(); chunks.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; globs.length = 0;
   if (G.level !== 'main') setLevel('main'); G.keyPhase = 0; keyObj.visible = false; G.isFinal = false; G.deadT = 0; G.spawnQ = []; G.countdown = 0;
-  G.wave = n; G.inBreak = true; P.hp = maxHp(); Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, sucker: false });
+  G.tut = null; tutArrow.visible = false; G.wave = n; G.inBreak = true; P.hp = maxHp(); Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, sucker: false });
   applyStage(); setCovers(false); syncSucker(); syncCollapse(); setSong(calmSong()); save(); closeSafe(); resume(); refreshBreak(); showMsg('SKIPPED TO WAVE ' + n, 2.6);
 }
 { const keys = $('safeKeys'); for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK']) { const b = document.createElement('button'); b.textContent = k; if (k === 'OK') b.className = 'ok'; if (k === 'C') b.className = 'clr'; b.onclick = () => safeKey(k); keys.appendChild(b); }
@@ -3445,6 +3538,7 @@ function update(dt) {
   input.jump = input.jumpT || keys.Space;
   if (G.cine) { updateCine(dt); updateDogs(dt); updateCorpses(dt); updateCans(dt); return; }
   if (G.keyPhase) updateKey(dt);
+  updateTut(dt);
   updateWave(dt);
   if (G.deadT <= 0) { updatePlayer(dt); updateFire(dt); }
   updateDogs(dt); updateShots(dt); updateBalls(dt); updateGlobs(dt); updateCorpses(dt); updateCans(dt);
@@ -3515,10 +3609,11 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('endwave')) { clearDogs(); G.spawnQ = []; G.countdown = 0; update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
-  if (params.has('intro') && G.cine) { const c = G.cine, q = params.get('intro').split(',').map(Number); if (q[0] === 6) { c.s = 5; c.st = 2.85; } else if (q[0] === 12) { c.s = 11; c.st = 8.85; I0(); } else if (q[0] === 11) { c.s = 10; c.st = 4.59; c.w1 = c.w2 = true; } else { c.s = q[0]; c.st = 0; } if (q[0] === 71) { c.s = 7; c.st = (q[2] || 0) * 3.7; q[1] = 0.2; } for (let i = 0, n = (q[1] || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
+  if (params.has('intro') && G.cine) { const c = G.cine, q = params.get('intro').split(',').map(Number); if (q[0] === 20) finishIntro(); else if (q[0] === 6) { c.s = 5; c.st = 3.05; } else if (q[0] === 12) { c.s = 11; c.st = 8.85; I0(); } else if (q[0] === 11) { c.s = 10; c.st = 4.59; c.w1 = c.w2 = true; } else { c.s = q[0]; c.st = 0; } if (q[0] === 71) { c.s = 7; c.st = (q[2] || 0) * 3.7; q[1] = 0.2; } for (let i = 0, n = (q[1] || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
   if (params.has('keyc')) { enterBossRoom(); G.isFinal = true; G.inBreak = false; G.keyPos = { x: 0, z: -8 }; endWave(); for (let i = 0, n = (+params.get('keyc') || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
   if (params.has('endc')) { enterBossRoom(); G.inBreak = true; G.keyPhase = 2; P.x = 0; P.y = 0; P.z = -HZ + 4; for (let i = 0, n = (+params.get('endc') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
+  if (params.has('tut')) { G.wave = 1; startTutorial(); G.tut.step = +params.get('tut') || 0; updateTut(0); }
   for (let i = 0, n = (+params.get('sim') || 0) * 60; i < n; i++) {
     if (params.has('bot') && !G.cine) { // fight, suck up the bodies, feed the shredder, then sell once the shield drops
       keys.KeyV = keys.KeyC = keys.KeyW = false;
