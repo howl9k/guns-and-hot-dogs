@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--c:#3df2ff;--b:#1b7cff;--bg:#04070d;--panel:rgba(6,12,24,.72);--line:rgba(61,242,255,.55);--warn:#ff3d6e;--gold:#ffd23c}
+body.fry{--c:#ffb04d;--b:#ff6a00;--bg:#120a04;--panel:rgba(26,14,6,.74);--line:rgba(255,176,77,.55)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:Rajdhani,"Trebuchet MS",Verdana,sans-serif;font-weight:600;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
@@ -345,6 +346,7 @@ body.cine #prompt{opacity:0}
     <div>
       <button id="btnPlay" class="btn hot big">Play</button>
       <button id="btnNew" class="btn big hidden">New game</button>
+      <button id="btnMap" class="btn big hidden"></button>
     </div>
     <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot · <b>E</b> switch between your weapon and the sucker gun ·
       <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon (<b>K</b> katana) · <b>Space</b> jump · <b>Shift</b> sprint · <b>X</b> dash · <b>Q</b> sauce bomb · <b>Backspace</b> restart wave ·
@@ -359,7 +361,7 @@ body.cine #prompt{opacity:0}
     <button id="btnRestart2" class="btn big">Restart wave</button>
     <button id="btnOwner">OWNER'S PANEL</button>
     <p id="pauseTip">Click to jump back in</p>
-    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 26</p>
+    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 27</p>
   </div>
 
   <div id="tree" class="overlay hidden">
@@ -430,6 +432,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=26"></script>
+<script src="game.js?v=27"></script>
 </body>
 </html>
