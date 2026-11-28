@@ -631,7 +631,7 @@ const worldStart = scene.children.length;
     for (let y = 310; y < 352; y += 8) { g.fillStyle = '#303030'; g.fillRect(338, y, 74, 3); }
     g.strokeStyle = '#181818'; g.lineWidth = 6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } g.beginPath(); g.moveTo(3, 0); g.lineTo(3, w); g.stroke();
   }, 3);
-  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.62, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.5, 0.5), metalness: 0.45, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.09 }));
+  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.85, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.3, 0.3), metalness: 0.25, envMapIntensity: 0.18, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.035 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const wallTex = canvasTex(512, 512, (g, w) => {
     g.fillStyle = '#0a0f19'; g.fillRect(0, 0, w, w);
@@ -659,9 +659,9 @@ const worldStart = scene.children.length;
     }
   }
   for (const s of [-1, 1]) { // neon strips
-    box(OUT_X * 2, 0.14, 0.08, glow(BLUE, 0.8), 0, 0.12, s * (HZ - 0.05)); box(OUT_X * 2, 0.1, 0.08, neonC, 0, 14.5, s * (HZ - 0.05));
+    box(OUT_X * 2, 0.14, 0.08, glow(BLUE, 0.35), 0, 0.12, s * (HZ - 0.05)); box(OUT_X * 2, 0.1, 0.08, neonC, 0, 14.5, s * (HZ - 0.05));
     for (const z of [-HZ + 0.3, HZ - 0.3]) box(0.3, WALL_H, 0.3, neonB, s * HX, WALL_H / 2, z);
-    box(0.3, 0.3, HZ * 2, neonB, s * HX, WALL_H - 0.2, 0); box(0.2, 0.16, HZ * 2, glow(CYAN, 0.7), s * HX, 0.1, 0);
+    box(0.3, 0.3, HZ * 2, neonB, s * HX, WALL_H - 0.2, 0); box(0.2, 0.16, HZ * 2, glow(CYAN, 0.3), s * HX, 0.1, 0);
   }
   // hologram shields that board off the outer wings
   for (const s of [-1, 1]) {
@@ -899,7 +899,7 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
   for (const b of anim.bars) { // soft shafts of light under every working ceiling lamp
     if (Math.abs(b.m.position.x) > HX) continue;
     const c = new T.Mesh(new T.CylinderGeometry(0.5, 3.4, WALL_H - 0.5, 14, 1, true), shaftMat); c.scale.z = 2.3; c.position.set(b.m.position.x, (WALL_H - 0.5) / 2 + 0.25, b.m.position.z); c.renderOrder = 6; W.add(c); b.cone = c;
-    const pl = new T.Mesh(new T.PlaneGeometry(9, 17), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.06, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(b.m.position.x, 0.02, b.m.position.z); pl.renderOrder = 4; W.add(pl); b.pool = pl;   // the pool of light it throws on the floor
+    const pl = new T.Mesh(new T.PlaneGeometry(9, 17), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.035, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(b.m.position.x, 0.02, b.m.position.z); pl.renderOrder = 4; W.add(pl); b.pool = pl;   // the pool of light it throws on the floor
   }
   const mistTex = canvasTex(256, 256, (g, w) => { for (let i = 0; i < 46; i++) { const x = rand(w), y = rand(w), r = rand(30, 90), gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,' + rand(0.1, 0.3) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) g.fillRect(x - r + ox, y - r + oy, 2 * r, 2 * r); } });
   anim.mist = [];
@@ -921,7 +921,7 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
     mesh(GEO.cyl, metal, 0, 0, 0, 0.3, 0.3, 0.3, hub).rotation.x = Math.PI / 2; anim.fans.push(hub);
   }
   const haz = canvasTex(512, 512, (g, w) => { g.lineWidth = 34; g.strokeStyle = '#ffc21a'; g.setLineDash([36, 36]); g.strokeRect(24, 24, w - 48, w - 48); });
-  for (const [x, z, sx, sz] of [[SHRED.x, SHRED.z - 0.4, 12, 8], [TUBE.x, TUBE.z + 5, 10, 10]]) { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), new T.MeshBasicMaterial({ map: haz, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); W.add(m); }
+  for (const [x, z, sx, sz] of [[SHRED.x, SHRED.z - 0.4, 12, 8], [TUBE.x, TUBE.z + 5, 10, 10]]) { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), new T.MeshBasicMaterial({ map: haz, transparent: true, opacity: 0.09, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); W.add(m); }
 })();
 // dust hanging in the air (both rooms)
 const dust = (() => { const n = isTouch ? 250 : 600, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = rand(-HX, HX); p[i * 3 + 1] = rand(0.3, WALL_H - 1); p[i * 3 + 2] = rand(-HZ, HZ); }
@@ -968,43 +968,48 @@ const keyObj = new T.Group(); keyObj.visible = false; scene.add(keyObj);
   const rg = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), gold); rg.position.x = -0.62; keyObj.add(rg);
   for (const x of [0.2, 0.36]) box(0.08, 0.2, 0.08, gold, x, -0.22, 0, keyObj);
   mesh(new T.CylinderGeometry(0.9, 0.9, 7, 32, 1, true), holoMat(0xffc21a, 0, 1.8), 0, 2.6, 0, 1, 1, 1, keyObj); }
-// you, seen from behind for the walk-out: a person in a blue work suit, modelled in detail
+// you, in the cutscenes: a person in a glossy hazmat suit matching the first-person arms (dark navy suit, blue gloves, glowing cyan cuffs)
 const hero = new T.Group(), heroLimbs = []; hero.visible = false; scene.add(hero);
-{ const cloth = canvasTex(256, 256, (g) => { g.fillStyle = '#1b4dc6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 256; i += 2) { g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(i, 0, 1, 256); g.fillStyle = 'rgba(0,0,40,.07)'; g.fillRect(0, i, 256, 1); } for (let i = 0; i < 1600; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,30,.09)'; g.fillRect(rand(256), rand(256), 1, rand(1, 4)); } });
-  const weave = canvasTex(128, 128, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 4) { g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(i, 0, 2, 128); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, i, 128, 2); } });
-  for (const t of [cloth, weave]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 4); } weave.colorSpace = T.NoColorSpace;
-  const hairB = canvasTex(64, 64, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 260; i++) { g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.5)'; g.beginPath(); const x = rand(64); g.moveTo(x, 0); g.lineTo(x + rand(-4, 4), 64); g.stroke(); } }); hairB.colorSpace = T.NoColorSpace;
-  const suit = new T.MeshStandardMaterial({ map: cloth, bumpMap: weave, bumpScale: 1.4, roughness: 0.84, metalness: 0 }), seam = std(0x0f2f86, 0.9, 0), skin = new T.MeshStandardMaterial({ color: 0xd9a684, roughness: 0.52 });
-  const hair = new T.MeshStandardMaterial({ color: 0x24150c, roughness: 0.6, bumpMap: hairB, bumpScale: 1, envMapIntensity: 0.3 }), shoe = glossy(0x0b0b0d), sole = std(0x040404, 0.9, 0), white = std(0xf3f3f3, 0.65, 0), chrome = std(0xcfd6de, 0.2, 1);
-  const CAPH = new T.CapsuleGeometry(1, 1, 10, 28), BALL = new T.SphereGeometry(1, 32, 22);
-  const limb = (par, mat, r, len, x, y, z) => { const m = new T.Mesh(CAPH, mat); m.scale.set(r, len / 3, r); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
-  const ball = (par, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(BALL, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
-  const torso = new T.Mesh(new T.LatheGeometry([[0.001, 0.84], [0.19, 0.84], [0.2, 0.93], [0.186, 1.08], [0.198, 1.26], [0.224, 1.41], [0.2, 1.5], [0.11, 1.555], [0.001, 1.565]].map(p => new T.Vector2(p[0], p[1])), 44), suit);
-  torso.scale.set(1.2, 1, 0.72); torso.castShadow = true; hero.add(torso);
-  box(0.006, 0.5, 0.012, seam, 0, 1.2, 0.137, hero); box(0.008, 0.16, 0.014, std(0x06143a, 0.9, 0), 0, 0.92, 0.143, hero);                     // back seam and the vent
-  box(0.42, 0.006, 0.012, seam, 0, 1.4, 0.146, hero); for (const s of [-1, 1]) { box(0.11, 0.012, 0.014, seam, s * 0.11, 0.99, 0.136, hero); box(0.006, 0.3, 0.012, seam, s * 0.2, 1.2, 0.09, hero); }   // yoke, pocket flaps, side seams
-  const tag = new T.Mesh(new T.PlaneGeometry(0.2, 0.07), new T.MeshStandardMaterial({ map: canvasTex(256, 90, (g) => { g.fillStyle = '#0d1a40'; g.fillRect(0, 0, 256, 90); g.strokeStyle = '#ffd23c'; g.lineWidth = 5; g.strokeRect(3, 3, 250, 84); g.fillStyle = '#ffd23c'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText('FACILITY 7', 128, 38); g.font = '700 22px Arial'; g.fillText('WORKER 0417', 128, 70); }), roughness: 0.7 }));
-  tag.position.set(0, 1.31, 0.152); hero.add(tag);
-  const col = new T.Mesh(new T.TorusGeometry(0.09, 0.028, 10, 28), suit); col.rotation.x = Math.PI / 2; col.position.y = 1.548; col.scale.set(1, 0.8, 1); hero.add(col);
-  const sh = new T.Mesh(new T.TorusGeometry(0.066, 0.014, 8, 24), white); sh.rotation.x = Math.PI / 2; sh.position.y = 1.58; hero.add(sh);
-  limb(hero, skin, 0.053, 0.16, 0, 1.615, 0.004);                                                                                             // neck
-  ball(hero, skin, 0, 1.752, 0, 0.097, 0.124, 0.109); ball(hero, skin, 0, 1.7, -0.02, 0.085, 0.07, 0.09);                                      // skull and jaw
-  for (const s of [-1, 1]) { ball(hero, skin, s * 0.098, 1.74, 0.006, 0.014, 0.03, 0.02); ball(hero, std(0xb98363, 0.6, 0), s * 0.103, 1.74, 0.004, 0.006, 0.016, 0.011); }   // ears
-  const hr = new T.Mesh(new T.SphereGeometry(1, 32, 20, 0, 6.283, 0, 1.85), hair); hr.scale.set(0.104, 0.131, 0.118); hr.position.set(0, 1.757, 0.012); hr.rotation.x = 0.5; hr.castShadow = true; hero.add(hr);
-  ball(hero, hair, 0, 1.69, 0.085, 0.07, 0.045, 0.03); for (const s of [-1, 1]) ball(hero, hair, s * 0.092, 1.765, -0.02, 0.012, 0.04, 0.03);       // nape and sideburns
+{ const folds = canvasTex(256, 256, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { const x = rand(256), y = rand(256), rx = rand(20, 70), ry = rand(3, 9), gr = g.createRadialGradient(x, y, 1, x, y, rx); gr.addColorStop(0, Math.random() < 0.5 ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(128,128,128,0)'); g.save(); g.translate(x, y); g.rotate(rand(-0.5, 0.5)); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - rx, y - rx, rx * 2, rx * 2); g.restore(); } });
+  folds.wrapS = folds.wrapT = T.RepeatWrapping; folds.repeat.set(2, 2); folds.colorSpace = T.NoColorSpace;
+  const phys = (o) => isTouch ? new T.MeshStandardMaterial({ color: o.color, roughness: o.roughness, bumpMap: o.bumpMap, bumpScale: o.bumpScale }) : new T.MeshPhysicalMaterial(o);
+  const suit = phys({ color: 0x0f2a78, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, bumpMap: folds, bumpScale: 2.2 }), dark = phys({ color: 0x08122e, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 });
+  const glove = phys({ color: 0x1a4bd6, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 }), rubber = phys({ color: 0x090b10, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 }), metal = std(0x9aa6b6, 0.25, 0.95), cy = glow(CYAN, 2.6), tape = glow(0xcfe8ff, 0.9);
+  const lathe = (par, mat, pts, x, y, z, sx = 1, sz = 1) => { const m = new T.Mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(p[0], p[1])), 40), mat); m.position.set(x, y, z); m.scale.set(sx, 1, sz); m.castShadow = true; par.add(m); return m; };
+  const BALL = new T.SphereGeometry(1, 36, 24), ball = (par, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(BALL, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
+  const band = (par, mat, r, tb, y, sx = 1, sz = 1) => { const t = new T.Mesh(new T.TorusGeometry(r, tb, 10, 36), mat); t.rotation.x = Math.PI / 2; t.position.y = y; t.scale.set(sx, sz, 1); par.add(t); return t; };
+  // torso, with the hood draping onto the shoulders
+  lathe(hero, suit, [[0.001, 0.83], [0.17, 0.83], [0.186, 0.9], [0.178, 0.98], [0.168, 1.07], [0.176, 1.18], [0.2, 1.3], [0.218, 1.4], [0.21, 1.46], [0.17, 1.51], [0.12, 1.545], [0.09, 1.57], [0.001, 1.58]], 0, 0, 0, 1.2, 0.76);
+  ball(hero, suit, 0, 0.9, 0.035, 0.2, 0.13, 0.15); band(hero, dark, 0.172, 0.022, 1.0, 1.2, 0.78); ball(hero, metal, 0, 1.0, -0.135, 0.03, 0.022, 0.012);            // seat, belt, buckle
+  for (const s of [-1, 1]) lathe(hero, dark, [[0.001, 0.07], [0.03, 0.068], [0.04, 0.03], [0.04, -0.03], [0.03, -0.068], [0.001, -0.07]], s * 0.19, 1.0, 0.05, 1.1, 0.7);   // belt pouches
+  lathe(hero, suit, [[0.001, 1.915], [0.05, 1.905], [0.092, 1.87], [0.116, 1.81], [0.122, 1.74], [0.115, 1.67], [0.1, 1.61], [0.092, 1.565]], 0, 0, 0.004, 1, 1.1);     // hood
+  band(hero, dark, 0.094, 0.012, 1.585, 1, 1.1); const hs = new T.Mesh(new T.TorusGeometry(0.119, 0.004, 6, 30, Math.PI), dark); hs.position.set(0, 1.74, 0.004); hs.rotation.y = Math.PI / 2; hs.scale.set(1.1, 1.45, 1); hero.add(hs);   // neck gasket and the seam over the top
+  const visor = new T.Mesh(new T.SphereGeometry(1, 30, 16, 0, Math.PI, 0.9, 1.0), phys({ color: 0x06121c, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 })); visor.scale.set(0.118, 0.12, 0.128); visor.position.set(0, 1.755, 0.002); visor.rotation.y = Math.PI; hero.add(visor);
+  for (const s of [-1, 1]) { const c = new T.Mesh(new T.CylinderGeometry(0.034, 0.038, 0.05, 20), dark); c.position.set(s * 0.085, 1.665, -0.075); c.rotation.set(1.2, 0, -s * 0.6); hero.add(c); }   // respirator filters
+  // air pack on the back, with hoses up into the hood
+  lathe(hero, dark, [[0.001, 0.2], [0.07, 0.195], [0.1, 0.16], [0.11, 0.08], [0.11, -0.12], [0.095, -0.18], [0.001, -0.19]], 0, 1.25, 0.175, 1.25, 0.62);
+  for (const s of [-1, 1]) { const tk = new T.Mesh(new T.CapsuleGeometry(0.036, 0.22, 8, 20), metal); tk.position.set(s * 0.055, 1.25, 0.245); tk.castShadow = true; hero.add(tk); band(hero, dark, 0.038, 0.006, 0, 1, 1).position.set(s * 0.055, 1.31, 0.245);
+    const hose = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(s * 0.06, 1.42, 0.2), new T.Vector3(s * 0.13, 1.56, 0.16), new T.Vector3(s * 0.13, 1.66, 0.06), new T.Vector3(s * 0.1, 1.67, -0.04)]), 24, 0.014, 10), rubber); hose.castShadow = true; hero.add(hose); }
+  box(0.13, 0.012, 0.01, cy, 0, 1.4, 0.243, hero); box(0.02, 0.02, 0.01, glow(0x2bff88, 3), 0.09, 1.12, 0.238, hero);                                                   // status lights
+  const tag = new T.Mesh(new T.PlaneGeometry(0.16, 0.056), new T.MeshBasicMaterial({ map: canvasTex(256, 90, (g) => { g.fillStyle = '#081530'; g.fillRect(0, 0, 256, 90); g.strokeStyle = '#3df2ff'; g.lineWidth = 5; g.strokeRect(3, 3, 250, 84); g.fillStyle = '#9fe8ff'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText('FACILITY 7', 128, 38); g.font = '700 22px Arial'; g.fillText('WORKER 0417', 128, 70); }) }));
+  tag.position.set(0, 1.09, 0.243); hero.add(tag);
   for (const s of [-1, 1]) {
-    ball(hero, suit, s * 0.252, 1.47, 0, 0.09, 0.08, 0.086);                                                                                  // shoulder
-    const arm = new T.Group(); arm.position.set(s * 0.275, 1.455, 0); arm.rotation.z = s * 0.07; hero.add(arm); limb(arm, suit, 0.058, 0.36, 0, -0.16, 0);
-    const fore = new T.Group(); fore.position.y = -0.31; arm.add(fore); ball(fore, suit, 0, 0, 0, 0.056, 0.056, 0.056); limb(fore, suit, 0.048, 0.31, 0, -0.14, 0);
-    const cf = new T.Mesh(new T.CylinderGeometry(0.047, 0.049, 0.03, 24), white); cf.position.y = -0.29; fore.add(cf); ball(fore, chrome, s * 0.045, -0.275, 0.01, 0.008, 0.008, 0.008);   // cuff and button
-    ball(fore, skin, 0, -0.345, 0, 0.036, 0.05, 0.019);                                                                                       // hand: palm, four fingers, thumb
-    for (let f = 0; f < 4; f++) { const fx = -0.026 + f * 0.0175, fl = [0.062, 0.07, 0.066, 0.052][f]; limb(fore, skin, 0.0085, fl, fx, -0.385 - fl / 2 + 0.01, 0.002).rotation.x = -0.25; }
-    limb(fore, skin, 0.01, 0.052, -s * 0.04, -0.345, -0.012).rotation.z = -s * 0.7;
-    const leg = new T.Group(); leg.position.set(s * 0.1, 0.9, 0); hero.add(leg); limb(leg, suit, 0.083, 0.5, 0, -0.21, 0);
-    const shin = new T.Group(); shin.position.y = -0.44; leg.add(shin); ball(shin, suit, 0, 0, 0, 0.074, 0.074, 0.074); limb(shin, suit, 0.066, 0.47, 0, -0.2, 0);
-    box(0.004, 0.36, 0.006, seam, 0, -0.2, 0.066, shin); const hem = new T.Mesh(new T.CylinderGeometry(0.07, 0.074, 0.03, 24), suit); hem.position.y = -0.4; shin.add(hem);   // crease and hem
-    const sm = limb(shin, shoe, 0.05, 0.27, 0, -0.44, -0.05); sm.rotation.x = Math.PI / 2; sm.scale.set(0.05, 0.09, 0.042);                     // shoe, sole, heel
-    box(0.094, 0.014, 0.27, sole, 0, -0.474, -0.05, shin); box(0.09, 0.03, 0.08, sole, 0, -0.462, 0.045, shin);
+    ball(hero, suit, s * 0.262, 1.45, 0, 0.088, 0.078, 0.09);                                                                                                           // shoulder
+    const arm = new T.Group(); arm.position.set(s * 0.285, 1.445, 0); arm.rotation.z = s * 0.08; hero.add(arm);
+    lathe(arm, suit, [[0.001, 0.03], [0.058, 0.02], [0.067, -0.05], [0.064, -0.14], [0.055, -0.26], [0.05, -0.31], [0.001, -0.32]], 0, 0, 0); band(arm, tape, 0.064, 0.008, -0.13);
+    const fore = new T.Group(); fore.position.y = -0.31; arm.add(fore); ball(fore, suit, 0, 0, 0, 0.054, 0.05, 0.054);
+    lathe(fore, suit, [[0.001, 0.02], [0.05, 0.01], [0.055, -0.06], [0.05, -0.16], [0.045, -0.25], [0.001, -0.255]], 0, 0, 0);
+    lathe(fore, dark, [[0.049, -0.2], [0.053, -0.205], [0.053, -0.275], [0.046, -0.28]], 0, 0, 0); band(fore, cy, 0.053, 0.0045, -0.215); band(fore, cy, 0.053, 0.0045, -0.262);   // the glowing cuff rings from first person
+    ball(fore, glove, 0, -0.335, 0, 0.04, 0.056, 0.024); ball(fore, rubber, 0, -0.325, 0.014, 0.03, 0.036, 0.012);                                                       // glove: palm, back plate, fingers, thumb
+    for (let f = 0; f < 4; f++) { const fx = -0.027 + f * 0.018, fl = [0.06, 0.068, 0.064, 0.05][f]; const fg = new T.Mesh(new T.CapsuleGeometry(0.0095, fl, 6, 12), f % 1 ? rubber : glove); fg.position.set(fx, -0.385 - fl / 2 + 0.012, 0.004); fg.rotation.x = -0.3; fore.add(fg); ball(fore, rubber, fx, -0.385 - fl + 0.004, 0.019, 0.0095, 0.012, 0.0095); }
+    const th = new T.Mesh(new T.CapsuleGeometry(0.011, 0.04, 6, 12), glove); th.position.set(-s * 0.042, -0.345, -0.012); th.rotation.z = -s * 0.7; fore.add(th);
+    const leg = new T.Group(); leg.position.set(s * 0.105, 0.9, 0); hero.add(leg);
+    lathe(leg, suit, [[0.001, 0.04], [0.085, 0.03], [0.1, -0.05], [0.097, -0.16], [0.082, -0.32], [0.07, -0.43], [0.001, -0.44]], 0, 0, 0, 1, 1.05);
+    const shin = new T.Group(); shin.position.y = -0.44; leg.add(shin); ball(shin, suit, 0, 0, -0.006, 0.071, 0.066, 0.074); lathe(shin, dark, [[0.06, 0.03], [0.068, 0.015], [0.068, -0.015], [0.06, -0.03]], 0, 0, -0.03, 0.9, 0.7);   // knee and knee pad
+    lathe(shin, suit, [[0.001, 0.02], [0.068, 0.01], [0.076, -0.08], [0.072, -0.16], [0.06, -0.3], [0.001, -0.31]], 0, 0, 0.004); band(shin, tape, 0.071, 0.008, -0.17);
+    lathe(shin, rubber, [[0.001, -0.26], [0.066, -0.262], [0.072, -0.28], [0.066, -0.36], [0.064, -0.44], [0.001, -0.45]], 0, 0, 0); band(shin, dark, 0.07, 0.009, -0.268);   // boot shaft
+    const ft = new T.Mesh(new T.CapsuleGeometry(1, 1.6, 10, 24), rubber); ft.rotation.x = Math.PI / 2; ft.scale.set(0.058, 0.066, 0.046); ft.position.set(0, -0.435, -0.07); ft.castShadow = true; shin.add(ft);
+    box(0.112, 0.022, 0.3, std(0x030303, 0.95, 0), 0, -0.468, -0.06, shin); box(0.1, 0.03, 0.09, std(0x030303, 0.95, 0), 0, -0.462, 0.045, shin); for (let q = 0; q < 5; q++) box(0.112, 0.006, 0.014, std(0x1a1a1a, 0.9, 0), 0, -0.48, -0.19 + q * 0.055, shin);   // sole, heel, tread
     heroLimbs.push([leg, s * 0.5], [arm, -s * 0.42], [shin, s * 0.5, 'knee'], [fore, -s * 0.42, 'elbow']);
   } }
 function poseHero(w) { // w swings -1..1 with each stride
@@ -1375,7 +1380,49 @@ function addBar(d) { // a small health bar floating above it
 }
 const TOOTHPICK = merge([[GEO.cylLo, M4(0, 0, 0, 0.014, 0.8, 0.014), 0xe8cf9a], [GEO.cone, M4(0, 0.47, 0, 0.014, 0.14, 0.014), 0xe8cf9a], [GEO.cone, M4(0, -0.47, 0, 0.014, 0.14, 0.014, Math.PI), 0xe8cf9a]]);
 const TOOTHPICK_Z = TOOTHPICK.clone().rotateX(Math.PI / 2), woodMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-const chunkGeo = new T.IcosahedronGeometry(1, 0), meatMat = new T.MeshStandardMaterial({ color: MEAT, roughness: 0.5, flatShading: true, emissive: new T.Color(0x3a0a08) });
+const chunkGeo = (() => { // a torn lump: yellow skin on one side, raw pink and red meat on the other
+  const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position, c = [], col = new T.Color(), v = new T.Vector3(), seen = {};
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const key = v.x.toFixed(2) + v.y.toFixed(2) + v.z.toFixed(2), k = seen[key] || (seen[key] = [0.72 + 0.2 * Math.sin(v.x * 5.1 + v.y * 3.3) + 0.14 * Math.sin(v.z * 8.7 + v.x * 6.1) + rand(-0.05, 0.05), Math.random()]);
+    const skin = v.y > 0.25; v.multiplyScalar(k[0] * (skin ? 1.06 : 1)); p.setXYZ(i, v.x, v.y * 0.8, v.z);
+    col.set(skin ? 0xe9b616 : k[1] < 0.25 ? 0x7a1014 : k[1] < 0.5 ? 0xb8433a : 0xf0a090); c.push(col.r, col.g, col.b);
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+})();
+const meatMat = isTouch ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }) : new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+const cheeseMat = glossy(0xffc21a, { emissive: new T.Color(0x4a3000) }), UPV = new T.Vector3(0, 1, 0), tmpQ = new T.Quaternion();
+function cheese(d, k) { // stringy cheese stretching from the wound to the chunk in his hand (k: 0 = just grabbed, 1 = about to snap, <0 = gone)
+  const u = d.g.userData; if (!u.strands) { u.strands = []; for (let i = 0; i < 6; i++) { const m = new T.Mesh(GEO.cylLo, cheeseMat); m.visible = false; d.g.add(m); u.strands.push(m); } }
+  if (k < 0) { for (const m of u.strands) m.visible = false; return; }
+  u.chunk.getWorldPosition(v2); d.g.worldToLocal(v2);
+  u.strands.forEach((m, i) => {
+    const ox = (i - 2.5) * 0.035, oy = Math.sin(i * 2.3) * 0.05, sag = Math.sin(i * 1.7 + 1) * 0.03 * (1 - k);
+    v3.set(ox, 0.55 + oy, 0.27); v1.set(v2.x + ox * 0.5, v2.y + oy * 0.5 + sag, v2.z); const len = v1.distanceTo(v3);
+    m.visible = len > 0.02 && k < 0.6 + i * 0.07;                                                   // they snap one by one
+    m.position.copy(v3).lerp(v1, 0.5); v1.sub(v3).normalize(); m.quaternion.setFromUnitVectors(UPV, v1); const r = Math.max(0.004, 0.022 * (1 - k * 0.85)); m.scale.set(r, len, r);
+  });
+}
+function introRip(d, t, dt) { // his entrance: he slowly, graphically, tears a chunk out of his own stomach
+  const u = d.g.userData, A = u.arms[0], Q = THROWQ, wound = () => { v1.set(0, 0.55, 0.3); d.g.localToWorld(v1); return v1; };
+  if (t < 1.1) { A.quaternion.slerp(Q.grab, Math.min(1, dt * 4)); d.g.rotation.x = 0.12 * Math.min(1, t); return; }
+  if (t < 3.9) {
+    if (!d.rip1) { d.rip1 = true; const w = wound(); gouge(d.body, d.mat.color, w.x, w.y, w.z, 1.5); u.chunk.visible = true; SFX.splat(); SFX.punch(); for (let k = 0; k < 20; k++) drop(w.x, w.y, w.z, rand(-3, 3), rand(0, 5), rand(-3, 3), BLOOD(), 1.3, rand(0.05, 0.1), 15, 0.8); }
+    const k = (t - 1.1) / 2.8, sh = 0.03 + 0.05 * k;                                                // straining harder and harder
+    tmpQ.slerpQuaternions(Q.grab, Q.pull, k * k * 0.9); A.quaternion.copy(tmpQ); A.rotateZ(Math.sin(t * 61) * sh); A.rotateX(Math.sin(t * 47) * sh);
+    d.g.rotation.x = 0.12 + Math.sin(t * 38) * 0.02 * (1 + k); d.g.rotation.z = Math.sin(t * 53) * 0.025 * (1 + k); cheese(d, k * 0.55);
+    const w = wound(); if (Math.random() < 0.7) drop(w.x + rand(-0.3, 0.3), w.y, w.z, rand(-1, 1), rand(-1, 2), rand(0, 2), Math.random() < 0.3 ? 0xffc21a : BLOOD(), 1.3, rand(0.04, 0.08), 15, 0.8);
+    if (Math.floor(t * 3) !== Math.floor((t - dt) * 3)) { SFX.grind(); gouge(d.body, d.mat.color, w.x + rand(-0.2, 0.2), w.y + rand(-0.2, 0.2), w.z, 0.9); }   // the hole keeps tearing wider
+    return;
+  }
+  if (!d.rip2) { // it comes free
+    d.rip2 = true; cheese(d, -1); const w = wound(); SFX.splat(); SFX.punch(); SFX.roar();
+    for (let k = 0; k < 40; k++) drop(w.x, w.y, w.z, rand(-5, 5), rand(0, 7), rand(-2, 6), k % 4 ? BLOOD() : 0xffc21a, 1.4, rand(0.05, 0.11), 15, 0.8);
+    chunk(w.x, w.y, w.z, d.def.color, 12, 6, 1.8); for (let k = 0; k < 4; k++) splat(d.x + rand(-3, 3), 0, d.z + rand(0, 4), rand(1.2, 2.6), k % 2 ? BLOOD() : 0xd9a400);
+  }
+  d.g.rotation.x = 0; d.g.rotation.z = 0;
+  if (t < 4.7) A.quaternion.slerp(Q.wind, Math.min(1, dt * 7));                                     // holds it up...
+  else { if (!d.rip3) { d.rip3 = true; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 1, 20, 0, 0.6); SFX.throw_(); } A.quaternion.slerp(Q.toss, Math.min(1, dt * 16)); }   // ...and hurls it at you
+}
 const armQ = (x, y, z) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(x, y, z).normalize());
 const THROWQ = { idle: armQ(-0.25, -1, 0.1), grab: armQ(0.31, -0.43, 0.28), pull: armQ(0.2, -0.3, 0.9), wind: armQ(-0.3, 0.8, -0.5), toss: armQ(0.1, 0.2, 1) };
 let MEANER_FACE = null;
@@ -1398,7 +1445,7 @@ function addStyle(g, def, mat) {
       const arm = new T.Group(); arm.position.set(s * 0.31, 0.98, 0.02); g.add(arm); arms.push(arm);
       const up = new T.Mesh(GEO.cap, mat); up.scale.set(0.3, 0.35, 0.3); up.position.y = -0.26; up.castShadow = true; arm.add(up); mesh(EYE, mat, 0, -0.55, 0, 0.09, 0.09, 0.09, arm);
       if (s > 0) { const pk = new T.Mesh(TOOTHPICK, woodMat); pk.position.set(0, -0.55, 0.18); pk.rotation.x = Math.PI / 2 - 0.5; pk.scale.setScalar(0.85); arm.add(pk); arm.rotation.set(-0.4, 0, 0.25); }
-      else { arm.quaternion.copy(THROWQ.idle); g.userData.chunk = mesh(chunkGeo, meatMat, 0, -0.66, 0, 0.13, 0.11, 0.15, arm); g.userData.chunk.visible = false; }
+      else { arm.quaternion.copy(THROWQ.idle); g.userData.chunk = mesh(chunkGeo, meatMat, 0, -0.68, 0, 0.17, 0.17, 0.17, arm); g.userData.chunk.castShadow = true; g.userData.chunk.visible = false; }
     }
   }
 }
@@ -1418,14 +1465,14 @@ function styleBrain(d, dt, wm) {
     if (d.tt <= 0) { // ...and rips a piece out
       v1.set(0, 0.55, 0.3); d.g.localToWorld(v1); gouge(d.body, d.mat.color, v1.x, v1.y, v1.z, 1.3); SFX.splat(); SFX.punch();
       for (let k = 0; k < 14; k++) drop(v1.x, v1.y, v1.z, rand(-3, 3), rand(0, 5), rand(-3, 3), BLOOD(), 1.2, rand(0.05, 0.09), 15, 0.7);
-      chunk(v1.x, v1.y, v1.z, d.def.color, 5, 5, 1.6); u.chunk.visible = true; d.tp = 2; d.tt = 0.4;
+      chunk(v1.x, v1.y, v1.z, d.def.color, 5, 5, 1.6); u.chunk.visible = true; d.tp = 2; d.tt = 0.55;
     }
   }
-  else if (d.tp === 2) { A.quaternion.slerp(Q.pull, Math.min(1, dt * 10)); if (Math.random() < 0.5) { u.chunk.getWorldPosition(v1); drop(v1.x, v1.y, v1.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), BLOOD(), 1, 0.05, 15, 0.7); } if (d.tt <= 0) { d.tp = 3; d.tt = 0.35; } }
-  else if (d.tp === 3) { A.quaternion.slerp(Q.wind, Math.min(1, dt * 12)); if (d.tt <= 0) { d.tp = 4; d.tt = 0.3; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 100, 20, 0, 0.6); SFX.throw_(); SFX.swing(); } }   // 100 damage if it lands
+  else if (d.tp === 2) { cheese(d, 1 - d.tt / 0.55); if (d.tt <= 0) { cheese(d, -1); u.chunk.getWorldPosition(v1); for (let k = 0; k < 6; k++) drop(v1.x, v1.y, v1.z, rand(-2, 2), rand(0, 3), rand(-2, 2), 0xffc21a, 1, 0.05, 15, 0.5); } A.quaternion.slerp(Q.pull, Math.min(1, dt * 8)); if (Math.random() < 0.5) { u.chunk.getWorldPosition(v1); drop(v1.x, v1.y, v1.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), BLOOD(), 1, 0.05, 15, 0.7); } if (d.tt <= 0) { d.tp = 3; d.tt = 0.35; } }
+  else if (d.tp === 3) { A.quaternion.slerp(Q.wind, Math.min(1, dt * 12)); if (d.tt <= 0) { d.tp = 4; d.tt = 0.3; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 150, 21, 0, 0.6); SFX.throw_(); SFX.swing(); } }   // 100 damage if it lands
   else { A.quaternion.slerp(Q.toss, Math.min(1, dt * 18)); if (d.tt <= 0) { d.tp = 0; d.tt = rand(2.4, 3.4); } }
   u.arms[1].rotation.x = -0.4 + Math.sin(d.t * 3) * 0.25;
-  d.t1 -= dt; if (d.t1 <= 0) { d.t1 = 0.9; d.side = -(d.side || 1); v1.set(d.x, d.y + d.h * 0.78, d.z); shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 6 * wm, 15, rand(-0.08, 0.08), 0.34); }   // plus ketchup and mustard
+  d.t1 -= dt; if (d.t1 <= 0) { d.t1 = 0.9; d.side = -(d.side || 1); v1.set(d.x, d.y + d.h * 0.78, d.z); shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 11 * wm, 16, rand(-0.08, 0.08), 0.34); }   // plus ketchup and mustard
 }
 function makeDogMesh(def, kind, tier) {
   const g = new T.Group(), lift = def.lift || 0;
@@ -1810,7 +1857,7 @@ function updateDogs(dt) {
 /* ---------- enemy fire ---------- */
 const shots = [], shotPool = [];
 const SHOT = { c: { col: 0x7a0810, g: 4, mat: meatMat }, t: { col: 0xe8cf9a, g: 0, mat: woodMat }, k: { col: 0xb00a12, g: 0, mat: glossy(0xc8141a, { emissive: new T.Color(0x3a0204) }) }, m: { col: 0xd9a400, g: 5, mat: glossy(0xffc21a, { emissive: new T.Color(0x3a2a00) }) },
-  r: { col: 0x3f8a2a, g: 5, mat: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new T.Color(0x0a1a06) }) }, b: { col: 0x9fe8ff, g: 0, mat: glow(0x9fe8ff, 2.4) } };
+  r: { col: 0x3f8a2a, g: 5, mat: isTouch ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }) : new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.15 }) }, b: { col: 0x9fe8ff, g: 0, mat: glow(0x9fe8ff, 2.4) } };
 const relishGeo = (() => { // a lumpy ball of chopped pickle
   const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position, c = [], col = new T.Color(), v = new T.Vector3(), lump = {};
   for (let i = 0; i < p.count; i++) {
@@ -1822,7 +1869,7 @@ const relishGeo = (() => { // a lumpy ball of chopped pickle
 function shoot(from, col, dmg, speed, yawOff, size) {
   const kind = col === 0xf0a090 ? 'c' : col === 0xe8cf9a ? 't' : col === 0x39d353 ? 'r' : col === 0xffc21a ? 'm' : col === 0x9fe8ff ? 'b' : 'k', K = SHOT[kind];
   let m = shotPool.find(q => q.userData.kind === kind);
-  if (m) shotPool.splice(shotPool.indexOf(m), 1); else { m = new T.Mesh(kind === 'r' ? relishGeo : kind === 'c' ? chunkGeo : kind === 't' ? TOOTHPICK_Z : GEO.sphere, K.mat); m.userData.kind = kind; scene.add(m); }
+  if (m) shotPool.splice(shotPool.indexOf(m), 1); else { m = new T.Mesh(kind === 'r' ? relishGeo : kind === 'c' ? chunkGeo : kind === 't' ? TOOTHPICK_Z : GEO.sphere, K.mat); m.userData.kind = kind; m.castShadow = true; scene.add(m); }
   m.visible = true;
   let dx = P.x - from.x, dy = P.y + 1.2 - from.y, dz = P.z - from.z; const l = Math.hypot(dx, dy, dz) || 1;
   dx /= l; dy /= l; dz /= l;
@@ -1848,7 +1895,7 @@ function bossBrain(d, dt) {
     if (d.t1 <= 0) { // ketchup + mustard machines take turns
       d.t1 = 0.45; d.side = -(d.side || 1);
       v1.set(d.side * 0.95, 1.05, 0.65); d.g.localToWorld(v1);
-      shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 7 * wm, 15, rand(-0.06, 0.06), 0.36);
+      shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 12 * wm, 16, rand(-0.06, 0.06), 0.36);
     }
   } else if (d.tier >= 4) { // later bosses carry machine guns
     d.t1 -= dt;
@@ -1860,18 +1907,19 @@ function bossBrain(d, dt) {
       d.t2 = fin ? 2.6 : Math.max(1.2, 2.6 - d.tier * 0.3);
       v1.set(d.x, d.y + d.h * 0.7, d.z);
       const n = fin || d.tier >= 3 ? 3 : 1;
-      for (let k = 0; k < n; k++) shoot(v1, 0x39d353, 10 * wm, 12, (k - (n - 1) / 2) * 0.22, 0.45);
+      for (let k = 0; k < n; k++) shoot(v1, 0x39d353, (fin ? 17 : 10) * wm, 12, (k - (n - 1) / 2) * 0.22, 0.45);
       SFX.throw_();
     }
   }
   if (fin || d.tier >= 3) { // call for backup
     d.t3 -= dt;
     if (d.t3 <= 0 && dogs.length < 40) {
-      if (fin) { d.t3 = 7; for (let k = 0; k < 4; k++) spawnDog(null, { at: d, def: { color: 0xc03a22, hp: 0.3, speed: 4.4, dmg: 4, val: 1, scale: 0.8, bun: true } }); SFX.pop(); }   // little copies of himself
+      if (fin) { d.t3 = 7; for (let k = 0; k < 4; k++) spawnDog(null, { at: d, def: { color: 0xc03a22, hp: 0.3, speed: 4.4, dmg: 7, val: 1, scale: 0.8, bun: true } }); SFX.pop(); }   // little copies of himself
       else { d.t3 = 9; for (let k = 0; k < 3; k++) spawnDog(d.tier >= 5 ? 'gunner' : 'spicy', { at: d }); }
     }
   }
 }
+const shotBlob = new T.InstancedMesh(blobGeo, blobMesh.material, 96); shotBlob.frustumCulled = false; shotBlob.count = 0; scene.add(shotBlob);
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i], m = s.mesh, wet = s.kind === 'k' || s.kind === 'm';
@@ -1899,6 +1947,9 @@ function updateShots(dt) {
       m.visible = false; shotPool.push(m); shots.splice(i, 1);
     }
   }
+  const nb = Math.min(96, shots.length); shotBlob.count = nb;   // a soft shadow on the floor under each one
+  for (let i = 0; i < nb; i++) { const q = shots[i], gy = groundAt(q.x, q.z, q.y), k = q.size * 3.4 * Math.max(0.35, 1 - (q.y - gy) * 0.09); dummy.position.set(q.x, gy + 0.035, q.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(k, 1, k); dummy.updateMatrix(); shotBlob.setMatrixAt(i, dummy.matrix); }
+  shotBlob.instanceMatrix.needsUpdate = true;
 }
 
 /* ======================= PLAYER: GLOVES, WEAPONS, SUCKER GUN ======================= */
@@ -2436,17 +2487,18 @@ const hatch = new T.Group(); scene.add(hatch); hatch.visible = false;
   hatch.add(d, r, p); }
 function riseBoss(d, dt) {
   d.rise += dt; const t = clamp(d.rise / d.riseDur, 0, 1), e = t * t * (3 - 2 * t);
-  d.y = lerp(-d.h - 0.6, 0, e); d.g.rotation.set(0, Math.atan2(P.x - d.x, P.z - d.z), Math.sin(d.rise * 34) * 0.025); d.g.scale.setScalar(d.sc);
+  d.y = lerp(-d.h - 0.6, 0, e); if (!d.out) d.g.rotation.set(0, Math.atan2(P.x - d.x, P.z - d.z), Math.sin(d.rise * 34) * 0.025); d.g.scale.setScalar(d.sc);
   hatch.visible = true; hatch.position.set(d.x, 0, d.z); const hs = d.r * 2.5 * clamp(d.rise * 2.5, 0, 1); hatch.scale.set(hs, 1, hs);
   if (Math.random() < 0.8) { const a = rand(6.28), r = d.r * 2.4; spark(d.x + Math.cos(a) * r, 0.1, d.z + Math.sin(a) * r, rand(-1, 1), rand(4, 11), rand(-1, 1), Math.random() < 0.5 ? 0xff2d2d : 0xff8a1f, 0.7, 0.1, 12); }
   if (t >= 1 && !d.out) { d.out = true; SFX.roar(); SFX.boom(); puff(d.x, 0.4, d.z, 0xff3b2d, 40, 9, 0.7, 0.25); }
   if (d.out) { // hold a roaring pose until the cutscene is over
-    const k = Math.abs(Math.sin((d.rise - d.riseDur) * 9)) * 0.08; d.g.scale.set(d.sc * (1 + k), d.sc * (1 - k * 0.6), d.sc * (1 + k));
-    if (!G.cine || G.cine.d !== d) { d.state = 'walk'; d.hop = 0; hatch.visible = false; }
+    if (d.def.style === 'thrower' && G.cine && G.cine.d === d) introRip(d, d.rise - d.riseDur, dt);
+    else { const k = Math.abs(Math.sin((d.rise - d.riseDur) * 9)) * 0.08; d.g.scale.set(d.sc * (1 + k), d.sc * (1 - k * 0.6), d.sc * (1 + k)); }
+    if (!G.cine || G.cine.d !== d) { d.state = 'walk'; d.hop = 0; hatch.visible = false; if (d.def.style === 'thrower') { cheese(d, -1); d.g.userData.chunk.visible = false; d.g.rotation.x = d.g.rotation.z = 0; d.tp = 0; d.tt = 1.5; } }
   }
 }
 function startCine(d) {
-  G.cine = { t: 0, d, dur: d.riseDur + 2.4 }; document.body.classList.add('cine');
+  G.cine = { t: 0, d, dur: d.riseDur + (d.def.style === 'thrower' ? 5.6 : 2.4) }; document.body.classList.add('cine');
   $('cineName').textContent = d.name; $('cineSub').textContent = G.isFinal ? 'FINAL BOSS' : 'WAVE ' + G.wave + ' BOSS';
   input.fireM = input.grabM = false;
 }
@@ -2484,9 +2536,9 @@ function spawnNext() {
     const tier = Math.floor(G.wave / BOSS_EVERY);
     const style = G.wave === 20 ? 'meaner' : G.wave === 25 ? 'thrower' : undefined;
     spawnDog(null, { kind: 'mini', tier, name: G.wave === 20 ? 'WEINER THE MEANER' : G.wave === 25 ? 'THE FOREMAN' : BOSSN[Math.min(tier, BOSSN.length) - 1],
-      def: { style, color: style === 'meaner' ? 0x121216 : style ? 0xf2c21a : 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: 16 + 3 * tier, val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
+      def: { style, color: style === 'meaner' ? 0x121216 : style ? 0xf2c21a : 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: (16 + 3 * tier) * (style === 'thrower' ? 1.8 : 1), val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
   } else if (t === 'FINAL') {
-    spawnDog(null, { kind: 'final', tier: 3, name: 'THE BIG BUN', def: { color: 0xc03a22, hp: 500, speed: 2.3, dmg: 22, val: 4, scale: 5.5 } });
+    spawnDog(null, { kind: 'final', tier: 3, name: 'THE BIG BUN', def: { color: 0xc03a22, hp: 500, speed: 2.3, dmg: 38, val: 4, scale: 5.5 } });
   } else spawnDog(t);
 }
 function startWave() {
