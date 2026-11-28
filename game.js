@@ -631,7 +631,7 @@ const worldStart = scene.children.length;
     for (let y = 310; y < 352; y += 8) { g.fillStyle = '#303030'; g.fillRect(338, y, 74, 3); }
     g.strokeStyle = '#181818'; g.lineWidth = 6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } g.beginPath(); g.moveTo(3, 0); g.lineTo(3, w); g.stroke();
   }, 3);
-  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.62, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.9, 0.9), metalness: 0.6, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.09 }));
+  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.62, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.5, 0.5), metalness: 0.45, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.09 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const wallTex = canvasTex(512, 512, (g, w) => {
     g.fillStyle = '#0a0f19'; g.fillRect(0, 0, w, w);
@@ -955,7 +955,7 @@ const bossRoom = new T.Group(), room = {}; bossRoom.visible = false; scene.add(b
     for (const y of [1.2, 6, 11, 16]) { const t = new T.Mesh(new T.TorusGeometry(r * 0.95, 0.06, 8, 28), redGlow); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); R.add(t); }
   }
   box(6.4, 7.4, 0.3, darkM, 0, 3.7, HZ - 0.2, R); box(5.4, 6.6, 0.1, glow(0x1a0000, 1), 0, 3.3, HZ - 0.38, R);                      // the way you came in
-  box(8.2, 8.8, 0.4, darkM, 0, 4.4, -HZ + 0.2, R); box(6.4, 7.4, 0.05, glow(0xffffff, 3.4), 0, 3.7, -HZ + 0.44, R);                  // the way out, daylight behind it
+  box(8.2, 8.8, 0.4, darkM, 0, 4.4, -HZ + 0.2, R); box(6.4, 7.4, 0.05, glow(0xfff4e0, 1.25), 0, 3.7, -HZ + 0.44, R);                  // the way out, daylight behind it
   room.exL = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), -1.6, 3.7, -HZ + 0.6, R); room.exR = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), 1.6, 3.7, -HZ + 0.6, R);
   room.hole = mesh(GEO.body, glow(0xffc21a, 3), 0, 3.4, -HZ + 0.76, 0.55, 0.55, 0.2, R); room.hole.rotation.z = Math.PI / 2;
   const sg = new T.Mesh(new T.PlaneGeometry(5, 1.2), neonMat(512, 120, (g, w, h) => { glowTxt(g, 'EXIT', w / 2, h / 2 + 2, '900 96px Arial Black, Arial', '#ffd23c', 14); }, 2)); sg.position.set(0, 9.6, -HZ + 0.5); R.add(sg);
@@ -968,30 +968,49 @@ const keyObj = new T.Group(); keyObj.visible = false; scene.add(keyObj);
   const rg = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), gold); rg.position.x = -0.62; keyObj.add(rg);
   for (const x of [0.2, 0.36]) box(0.08, 0.2, 0.08, gold, x, -0.22, 0, keyObj);
   mesh(new T.CylinderGeometry(0.9, 0.9, 7, 32, 1, true), holoMat(0xffc21a, 0, 1.8), 0, 2.6, 0, 1, 1, 1, keyObj); }
-// you, seen from behind for the walk-out: a person in a blue work suit
+// you, seen from behind for the walk-out: a person in a blue work suit, modelled in detail
 const hero = new T.Group(), heroLimbs = []; hero.visible = false; scene.add(hero);
-{ const cloth = canvasTex(64, 64, (g) => { g.fillStyle = '#1d4fc4'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,40,.1)'; g.fillRect(rand(64), rand(64), 1, rand(1, 4)); } });
-  cloth.wrapS = cloth.wrapT = T.RepeatWrapping; cloth.repeat.set(3, 3);
-  const suit = new T.MeshStandardMaterial({ map: cloth, roughness: 0.85, metalness: 0 }), navy = std(0x0d1a40, 0.85, 0), skin = std(0xd7a27e, 0.62, 0), hair = std(0x2a1a10, 0.9, 0), shoe = std(0x111111, 0.28, 0.2), white = std(0xf2f2f2, 0.6, 0);
-  const add = (m) => { m.castShadow = true; return m; };
-  const torso = add(new T.Mesh(new T.LatheGeometry([[0.001, 0.84], [0.17, 0.84], [0.178, 0.95], [0.165, 1.08], [0.19, 1.3], [0.205, 1.44], [0.17, 1.52], [0.075, 1.56], [0.001, 1.56]].map(p => new T.Vector2(p[0], p[1])), 28), suit)); torso.scale.set(1.22, 1, 0.74); hero.add(torso);
-  mesh(GEO.cyl, shoe, 0, 0.93, 0, 0.218, 0.05, 0.134, hero); box(0.05, 0.04, 0.02, std(0xc8ccd4, 0.2, 1), 0, 0.93, -0.134, hero);                 // belt
-  box(0.006, 0.42, 0.012, navy, 0, 1.08, 0.127, hero); for (const s of [-1, 1]) box(0.1, 0.012, 0.012, navy, s * 0.11, 1.0, 0.125, hero);          // back seam and pocket flaps
-  const col = new T.Mesh(new T.TorusGeometry(0.088, 0.026, 8, 20), suit); col.rotation.x = Math.PI / 2; col.position.y = 1.545; col.scale.set(1, 0.8, 1); hero.add(col);
-  const shirt = new T.Mesh(new T.TorusGeometry(0.066, 0.014, 6, 18), white); shirt.rotation.x = Math.PI / 2; shirt.position.y = 1.575; hero.add(shirt);
-  mesh(GEO.cyl, skin, 0, 1.61, 0, 0.052, 0.1, 0.052, hero);                                                                                       // neck
-  add(mesh(GEO.sphere, skin, 0, 1.745, 0, 0.098, 0.125, 0.11, hero)); for (const s of [-1, 1]) mesh(GEO.ball, skin, s * 0.099, 1.735, 0.005, 0.016, 0.03, 0.02, hero);   // head and ears
-  const hr = new T.Mesh(new T.SphereGeometry(1, 22, 14, 0, 6.283, 0, 1.8), hair); hr.scale.set(0.105, 0.132, 0.119); hr.position.set(0, 1.752, 0.012); hr.rotation.x = 0.5; hero.add(hr);
+{ const cloth = canvasTex(256, 256, (g) => { g.fillStyle = '#1b4dc6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 256; i += 2) { g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(i, 0, 1, 256); g.fillStyle = 'rgba(0,0,40,.07)'; g.fillRect(0, i, 256, 1); } for (let i = 0; i < 1600; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,30,.09)'; g.fillRect(rand(256), rand(256), 1, rand(1, 4)); } });
+  const weave = canvasTex(128, 128, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 4) { g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(i, 0, 2, 128); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, i, 128, 2); } });
+  for (const t of [cloth, weave]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 4); } weave.colorSpace = T.NoColorSpace;
+  const hairB = canvasTex(64, 64, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 260; i++) { g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.5)'; g.beginPath(); const x = rand(64); g.moveTo(x, 0); g.lineTo(x + rand(-4, 4), 64); g.stroke(); } }); hairB.colorSpace = T.NoColorSpace;
+  const suit = new T.MeshStandardMaterial({ map: cloth, bumpMap: weave, bumpScale: 1.4, roughness: 0.84, metalness: 0 }), seam = std(0x0f2f86, 0.9, 0), skin = new T.MeshStandardMaterial({ color: 0xd9a684, roughness: 0.52 });
+  const hair = new T.MeshStandardMaterial({ color: 0x24150c, roughness: 0.6, bumpMap: hairB, bumpScale: 1, envMapIntensity: 0.3 }), shoe = glossy(0x0b0b0d), sole = std(0x040404, 0.9, 0), white = std(0xf3f3f3, 0.65, 0), chrome = std(0xcfd6de, 0.2, 1);
+  const CAPH = new T.CapsuleGeometry(1, 1, 10, 28), BALL = new T.SphereGeometry(1, 32, 22);
+  const limb = (par, mat, r, len, x, y, z) => { const m = new T.Mesh(CAPH, mat); m.scale.set(r, len / 3, r); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  const ball = (par, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(BALL, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
+  const torso = new T.Mesh(new T.LatheGeometry([[0.001, 0.84], [0.19, 0.84], [0.2, 0.93], [0.186, 1.08], [0.198, 1.26], [0.224, 1.41], [0.2, 1.5], [0.11, 1.555], [0.001, 1.565]].map(p => new T.Vector2(p[0], p[1])), 44), suit);
+  torso.scale.set(1.2, 1, 0.72); torso.castShadow = true; hero.add(torso);
+  box(0.006, 0.5, 0.012, seam, 0, 1.2, 0.137, hero); box(0.008, 0.16, 0.014, std(0x06143a, 0.9, 0), 0, 0.92, 0.143, hero);                     // back seam and the vent
+  box(0.42, 0.006, 0.012, seam, 0, 1.4, 0.146, hero); for (const s of [-1, 1]) { box(0.11, 0.012, 0.014, seam, s * 0.11, 0.99, 0.136, hero); box(0.006, 0.3, 0.012, seam, s * 0.2, 1.2, 0.09, hero); }   // yoke, pocket flaps, side seams
+  const tag = new T.Mesh(new T.PlaneGeometry(0.2, 0.07), new T.MeshStandardMaterial({ map: canvasTex(256, 90, (g) => { g.fillStyle = '#0d1a40'; g.fillRect(0, 0, 256, 90); g.strokeStyle = '#ffd23c'; g.lineWidth = 5; g.strokeRect(3, 3, 250, 84); g.fillStyle = '#ffd23c'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText('FACILITY 7', 128, 38); g.font = '700 22px Arial'; g.fillText('WORKER 0417', 128, 70); }), roughness: 0.7 }));
+  tag.position.set(0, 1.31, 0.152); hero.add(tag);
+  const col = new T.Mesh(new T.TorusGeometry(0.09, 0.028, 10, 28), suit); col.rotation.x = Math.PI / 2; col.position.y = 1.548; col.scale.set(1, 0.8, 1); hero.add(col);
+  const sh = new T.Mesh(new T.TorusGeometry(0.066, 0.014, 8, 24), white); sh.rotation.x = Math.PI / 2; sh.position.y = 1.58; hero.add(sh);
+  limb(hero, skin, 0.053, 0.16, 0, 1.615, 0.004);                                                                                             // neck
+  ball(hero, skin, 0, 1.752, 0, 0.097, 0.124, 0.109); ball(hero, skin, 0, 1.7, -0.02, 0.085, 0.07, 0.09);                                      // skull and jaw
+  for (const s of [-1, 1]) { ball(hero, skin, s * 0.098, 1.74, 0.006, 0.014, 0.03, 0.02); ball(hero, std(0xb98363, 0.6, 0), s * 0.103, 1.74, 0.004, 0.006, 0.016, 0.011); }   // ears
+  const hr = new T.Mesh(new T.SphereGeometry(1, 32, 20, 0, 6.283, 0, 1.85), hair); hr.scale.set(0.104, 0.131, 0.118); hr.position.set(0, 1.757, 0.012); hr.rotation.x = 0.5; hr.castShadow = true; hero.add(hr);
+  ball(hero, hair, 0, 1.69, 0.085, 0.07, 0.045, 0.03); for (const s of [-1, 1]) ball(hero, hair, s * 0.092, 1.765, -0.02, 0.012, 0.04, 0.03);       // nape and sideburns
   for (const s of [-1, 1]) {
-    add(mesh(GEO.sphere, suit, s * 0.25, 1.465, 0, 0.088, 0.08, 0.085, hero));                                                                   // shoulder
-    const arm = new T.Group(); arm.position.set(s * 0.275, 1.45, 0); arm.rotation.z = s * 0.06; hero.add(arm);
-    add(mesh(GEO.cap, suit, 0, -0.16, 0, 0.24, 0.2, 0.24, arm)); add(mesh(GEO.cap, suit, 0, -0.42, 0, 0.2, 0.19, 0.2, arm));
-    mesh(GEO.cyl, white, 0, -0.565, 0, 0.05, 0.025, 0.05, arm); mesh(GEO.sphere, skin, 0, -0.635, 0, 0.04, 0.062, 0.028, arm); mesh(GEO.ball, skin, -s * 0.03, -0.61, -0.015, 0.014, 0.03, 0.014, arm);   // cuff, hand, thumb
-    const leg = new T.Group(); leg.position.set(s * 0.1, 0.9, 0); hero.add(leg);
-    add(mesh(GEO.cap, suit, 0, -0.22, 0, 0.31, 0.29, 0.31, leg)); add(mesh(GEO.cap, suit, 0, -0.6, 0, 0.25, 0.27, 0.25, leg));
-    const sh = add(mesh(GEO.cap, shoe, 0, -0.86, -0.05, 0.19, 0.17, 0.2, leg)); sh.rotation.x = Math.PI / 2; box(0.1, 0.03, 0.09, shoe, 0, -0.89, 0.05, leg);
-    heroLimbs.push([leg, s * 0.55], [arm, -s * 0.5]);
+    ball(hero, suit, s * 0.252, 1.47, 0, 0.09, 0.08, 0.086);                                                                                  // shoulder
+    const arm = new T.Group(); arm.position.set(s * 0.275, 1.455, 0); arm.rotation.z = s * 0.07; hero.add(arm); limb(arm, suit, 0.058, 0.36, 0, -0.16, 0);
+    const fore = new T.Group(); fore.position.y = -0.31; arm.add(fore); ball(fore, suit, 0, 0, 0, 0.056, 0.056, 0.056); limb(fore, suit, 0.048, 0.31, 0, -0.14, 0);
+    const cf = new T.Mesh(new T.CylinderGeometry(0.047, 0.049, 0.03, 24), white); cf.position.y = -0.29; fore.add(cf); ball(fore, chrome, s * 0.045, -0.275, 0.01, 0.008, 0.008, 0.008);   // cuff and button
+    ball(fore, skin, 0, -0.345, 0, 0.036, 0.05, 0.019);                                                                                       // hand: palm, four fingers, thumb
+    for (let f = 0; f < 4; f++) { const fx = -0.026 + f * 0.0175, fl = [0.062, 0.07, 0.066, 0.052][f]; limb(fore, skin, 0.0085, fl, fx, -0.385 - fl / 2 + 0.01, 0.002).rotation.x = -0.25; }
+    limb(fore, skin, 0.01, 0.052, -s * 0.04, -0.345, -0.012).rotation.z = -s * 0.7;
+    const leg = new T.Group(); leg.position.set(s * 0.1, 0.9, 0); hero.add(leg); limb(leg, suit, 0.083, 0.5, 0, -0.21, 0);
+    const shin = new T.Group(); shin.position.y = -0.44; leg.add(shin); ball(shin, suit, 0, 0, 0, 0.074, 0.074, 0.074); limb(shin, suit, 0.066, 0.47, 0, -0.2, 0);
+    box(0.004, 0.36, 0.006, seam, 0, -0.2, 0.066, shin); const hem = new T.Mesh(new T.CylinderGeometry(0.07, 0.074, 0.03, 24), suit); hem.position.y = -0.4; shin.add(hem);   // crease and hem
+    const sm = limb(shin, shoe, 0.05, 0.27, 0, -0.44, -0.05); sm.rotation.x = Math.PI / 2; sm.scale.set(0.05, 0.09, 0.042);                     // shoe, sole, heel
+    box(0.094, 0.014, 0.27, sole, 0, -0.474, -0.05, shin); box(0.09, 0.03, 0.08, sole, 0, -0.462, 0.045, shin);
+    heroLimbs.push([leg, s * 0.5], [arm, -s * 0.42], [shin, s * 0.5, 'knee'], [fore, -s * 0.42, 'elbow']);
   } }
+function poseHero(w) { // w swings -1..1 with each stride
+  for (const [g, a, k] of heroLimbs) g.rotation.x = k === 'knee' ? -0.1 - Math.max(0, -w * a) * 2 : k === 'elbow' ? 0.3 + Math.max(0, w * a) * 0.9 : w * a;
+  hero.rotation.y = w * 0.045;
+}
 // the dark office where the boss makes his offer
 const OFF_Y = -300, office = new T.Group(); office.visible = false; office.position.y = OFF_Y; scene.add(office);
 let paper = null;
@@ -1002,7 +1021,9 @@ let paper = null;
   B(2.0, 2.6, 0.25, 0x010101, 0, 1.9, -2.7); B(1.6, 1.4, 0.55, 0x000000, 0, 1.75, -2.0);               // chair and a shape in it
   mesh(GEO.sphere, glow(0x000000, 1), 0, 2.78, -2.0, 0.34, 0.4, 0.34, office);
   mesh(GEO.cyl, glow(0x000000, 1), 0, 3.06, -2.0, 0.6, 0.05, 0.6, office); mesh(GEO.cyl, glow(0x000000, 1), 0, 3.22, -2.0, 0.34, 0.3, 0.34, office);
-  for (const s of [-1, 1]) B(0.3, 0.16, 1.1, 0x000000, s * 0.62, 1.08, -1.35);
+  for (const s of [-1, 1]) { B(0.3, 0.16, 1.1, 0x000000, s * 0.62, 1.08, -1.35); for (let f = 0; f < 4; f++) B(0.05, 0.07, 0.2, 0x000000, s * 0.62 - 0.11 + f * 0.073, 1.05, -0.74); B(0.5, 0.012, 0.02, 0x2a3d5a, s * 0.6, 2.47, -1.74, 1.3); }   // forearms, fingers, light catching his shoulders
+  B(1.2, 0.012, 0.02, 0x2a3d5a, 0, 3.09, -1.42, 1.3); B(0.26, 0.012, 0.02, 0x3a2a1a, 0, 2.62, -1.67, 1.2);                                    // hat brim and a hint of jaw
+  mesh(GEO.cylLo, glow(0x1a120a, 1), 0.2, 2.55, -1.62, 0.016, 0.16, 0.016, office).rotation.x = Math.PI / 2 - 0.2; mesh(GEO.ball, glow(0xff5a1a, 3.5), 0.2, 2.565, -1.535, 0.02, 0.02, 0.02, office);   // a cigar, glowing
   B(0.05, 0.55, 0.05, 0x0a0a0a, 1.3, 1.27, -0.5); mesh(GEO.cone, glow(0x202020, 1), 1.15, 1.6, -0.5, 0.22, 0.24, 0.22, office);
   const pool = new T.Mesh(new T.CircleGeometry(0.75, 32), new T.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(0.55, 1.012, -0.25); office.add(pool);
   paper = B(0.5, 0.012, 0.68, 0xf2ecd8, 0, 1.02, -0.9, 1.15);
@@ -1352,18 +1373,73 @@ function addBar(d) { // a small health bar floating above it
   const g = new T.Group(); g.add(new T.Mesh(barBg, new T.MeshBasicMaterial({ color: 0x05080d, transparent: true, opacity: 0.8, fog: false, depthWrite: false })), new T.Mesh(barFill, glow(0xff2d5e, 1.6)));
   g.children[1].position.set(-0.64, 0, 0.002); g.scale.setScalar(1.5); g.renderOrder = 8; scene.add(g); d.bar = g;
 }
+const TOOTHPICK = merge([[GEO.cylLo, M4(0, 0, 0, 0.014, 0.8, 0.014), 0xe8cf9a], [GEO.cone, M4(0, 0.47, 0, 0.014, 0.14, 0.014), 0xe8cf9a], [GEO.cone, M4(0, -0.47, 0, 0.014, 0.14, 0.014, Math.PI), 0xe8cf9a]]);
+const TOOTHPICK_Z = TOOTHPICK.clone().rotateX(Math.PI / 2), woodMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const chunkGeo = new T.IcosahedronGeometry(1, 0), meatMat = new T.MeshStandardMaterial({ color: MEAT, roughness: 0.5, flatShading: true, emissive: new T.Color(0x3a0a08) });
+const armQ = (x, y, z) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(x, y, z).normalize());
+const THROWQ = { idle: armQ(-0.25, -1, 0.1), grab: armQ(0.31, -0.43, 0.28), pull: armQ(0.2, -0.3, 0.9), wind: armQ(-0.3, 0.8, -0.5), toss: armQ(0.1, 0.2, 1) };
+let MEANER_FACE = null;
+function addStyle(g, def, mat) {
+  const arms = []; g.userData.arms = arms;
+  if (def.style === 'meaner') { // Weiner the Meaner: glowing red eyes, a wide smirk full of toothpick teeth, toothpicks for arms
+    if (!MEANER_FACE) {
+      const p = [[EYE, M4(0, 0.8, 0.25, 0.2, 0.1, 0.07, 0, 0, 0.2), 0x2a0306], [EYE, M4(0.02, 0.775, 0.27, 0.1, 0.04, 0.05, 0, 0, 0.2), 0x8a1418]], cs = Math.cos(0.2), sn = Math.sin(0.2);
+      for (let i = 0; i < 8; i++) for (const up of [1, -1]) {
+        const x = -0.165 + i * 0.047 + (up < 0 ? 0.023 : 0), k = Math.sqrt(Math.max(0, 1 - (x / 0.2) * (x / 0.2))), yo = up * (0.08 * k - 0.03), len = (0.07 + 0.03 * ((i * 7) % 3)) * (0.5 + 0.5 * k);
+        p.push([GEO.cone, M4(x * cs - yo * sn, 0.8 + x * sn + yo * cs, 0.262 + 0.05 * k, 0.012, len, 0.012, up > 0 ? Math.PI : 0, 0, 0.2), 0xf0dcae]);
+      }
+      for (const s of [-1, 1]) p.push([EYE, M4(s * 0.127, 1.095, 0.292, 0.014, 0.05, 0.02, 0, 0, s * 0.4), 0x050505], [GEO.box, M4(s * 0.13, 1.2, 0.26, 0.2, 0.045, 0.06, 0, 0, s * 0.5), 0x050505]);
+      MEANER_FACE = { geo: merge(p), eyes: merge([-1, 1].map(s => [EYE, M4(s * 0.13, 1.1, 0.247, 0.105, 0.068, 0.05, 0, 0, s * 0.4), 0xffffff])) };
+    }
+    g.add(new T.Mesh(MEANER_FACE.geo, propMat), new T.Mesh(MEANER_FACE.eyes, glow(0xff1010, 3.2)));
+    for (const s of [-1, 1]) { const arm = new T.Group(); arm.position.set(s * 0.29, 0.9, 0.02); const pk = new T.Mesh(TOOTHPICK, woodMat); pk.position.y = 0.45; pk.castShadow = true; arm.add(pk); arm.rotation.set(0.5, 0, -s * 1.15); g.add(arm); arms.push(arm); }
+  } else { // the wave-25 boss: hot dog arms, a toothpick in his left hand, and he throws bits of himself
+    for (const s of [-1, 1]) {
+      const arm = new T.Group(); arm.position.set(s * 0.31, 0.98, 0.02); g.add(arm); arms.push(arm);
+      const up = new T.Mesh(GEO.cap, mat); up.scale.set(0.3, 0.35, 0.3); up.position.y = -0.26; up.castShadow = true; arm.add(up); mesh(EYE, mat, 0, -0.55, 0, 0.09, 0.09, 0.09, arm);
+      if (s > 0) { const pk = new T.Mesh(TOOTHPICK, woodMat); pk.position.set(0, -0.55, 0.18); pk.rotation.x = Math.PI / 2 - 0.5; pk.scale.setScalar(0.85); arm.add(pk); arm.rotation.set(-0.4, 0, 0.25); }
+      else { arm.quaternion.copy(THROWQ.idle); g.userData.chunk = mesh(chunkGeo, meatMat, 0, -0.66, 0, 0.13, 0.11, 0.15, arm); g.userData.chunk.visible = false; }
+    }
+  }
+}
+function styleBrain(d, dt, wm) {
+  const u = d.g.userData, dist = Math.hypot(P.x - d.x, P.z - d.z);
+  if (d.def.style === 'meaner') {
+    const close = dist < d.r + 3.5;                                                    // jabs with both toothpicks up close
+    u.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.x = 0.5 + (close ? Math.max(0, Math.sin(d.t * 13 + i * Math.PI)) * 1.0 : Math.sin(d.t * 2 + i) * 0.15); a.rotation.z = -s * (close ? 0.6 : 1.15); });
+    d.t5 = (d.t5 ?? 3) - dt;
+    if (d.t5 <= 0 && dist > 6) { d.t5 = 2.2; v1.set(d.x, d.y + d.h * 0.6, d.z); for (const o of [-0.14, 0, 0.14]) shoot(v1, 0xe8cf9a, 9 * wm, 23, o, 0.55); SFX.throw_(); }   // and flings them from range
+    return;
+  }
+  const A = u.arms[0], Q = THROWQ; d.tt = (d.tt ?? 2.5) - dt;
+  if (!d.tp) { A.quaternion.slerp(Q.idle, Math.min(1, dt * 6)); if (d.tt <= 0 && dist > 4) { d.tp = 1; d.tt = 0.45; } }
+  else if (d.tp === 1) { // reaches into his own stomach...
+    A.quaternion.slerp(Q.grab, Math.min(1, dt * 14));
+    if (d.tt <= 0) { // ...and rips a piece out
+      v1.set(0, 0.55, 0.3); d.g.localToWorld(v1); gouge(d.body, d.mat.color, v1.x, v1.y, v1.z, 1.3); SFX.splat(); SFX.punch();
+      for (let k = 0; k < 14; k++) drop(v1.x, v1.y, v1.z, rand(-3, 3), rand(0, 5), rand(-3, 3), BLOOD(), 1.2, rand(0.05, 0.09), 15, 0.7);
+      chunk(v1.x, v1.y, v1.z, d.def.color, 5, 5, 1.6); u.chunk.visible = true; d.tp = 2; d.tt = 0.4;
+    }
+  }
+  else if (d.tp === 2) { A.quaternion.slerp(Q.pull, Math.min(1, dt * 10)); if (Math.random() < 0.5) { u.chunk.getWorldPosition(v1); drop(v1.x, v1.y, v1.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), BLOOD(), 1, 0.05, 15, 0.7); } if (d.tt <= 0) { d.tp = 3; d.tt = 0.35; } }
+  else if (d.tp === 3) { A.quaternion.slerp(Q.wind, Math.min(1, dt * 12)); if (d.tt <= 0) { d.tp = 4; d.tt = 0.3; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 100, 20, 0, 0.6); SFX.throw_(); SFX.swing(); } }   // 100 damage if it lands
+  else { A.quaternion.slerp(Q.toss, Math.min(1, dt * 18)); if (d.tt <= 0) { d.tp = 0; d.tt = rand(2.4, 3.4); } }
+  u.arms[1].rotation.x = -0.4 + Math.sin(d.t * 3) * 0.25;
+  d.t1 -= dt; if (d.t1 <= 0) { d.t1 = 0.9; d.side = -(d.side || 1); v1.set(d.x, d.y + d.h * 0.78, d.z); shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 6 * wm, 15, rand(-0.08, 0.08), 0.34); }   // plus ketchup and mustard
+}
 function makeDogMesh(def, kind, tier) {
   const g = new T.Group(), lift = def.lift || 0;
   const mat = sausageMat(def.color, def.matte);
   const body = new T.Mesh(GEO.body, mat); body.position.y = 0.75 + lift; body.castShadow = true; g.add(body);
-  const f = new T.Mesh(def.flee ? FACE.calm : FACE.angry, faceMat); f.position.y = -0.35 + lift; g.add(f);
+  if (def.style !== 'meaner') { const f = new T.Mesh(def.flee ? FACE.calm : FACE.angry, faceMat); f.position.y = -0.35 + lift; g.add(f); }
   if (def.extra) g.add(new T.Mesh(extraGeo(def.extra), propMat));
   if (def.elite) { g.add(new T.Mesh(ELITE_GEO || (ELITE_GEO = bossGeo(1, false)), propMat)); const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); }
-  if (kind) {
+  if (kind && def.style !== 'meaner') {
     const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m);
     const k = new T.Mesh(squiggleGeo, glossy(0xd8161a)); k.position.y = -0.35; k.rotation.y = 0.5; k.scale.x = -1; g.add(k);
-    g.add(new T.Mesh(bossGeo(tier, kind === 'final'), propMat));
+    g.add(new T.Mesh(bossGeo(def.style ? 1 : tier, kind === 'final'), propMat));
   }
+  if (def.style) addStyle(g, def, mat);
   if (def.bun) { // a mini Big Bun
     for (const s of [-1, 1]) { const bun = new T.Mesh(GEO.cap, std(0xd9a55a, 0.55, 0)); bun.scale.set(0.9, 1.02, 1.5); bun.position.set(s * 0.36, 0.72, -0.08); bun.castShadow = true; g.add(bun); }
     const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); const k = new T.Mesh(squiggleGeo, glossy(0xd8161a)); k.position.y = -0.35; k.rotation.y = 0.5; k.scale.x = -1; g.add(k);
@@ -1733,7 +1809,7 @@ function updateDogs(dt) {
 }
 /* ---------- enemy fire ---------- */
 const shots = [], shotPool = [];
-const SHOT = { k: { col: 0xb00a12, g: 0, mat: glossy(0xc8141a, { emissive: new T.Color(0x3a0204) }) }, m: { col: 0xd9a400, g: 5, mat: glossy(0xffc21a, { emissive: new T.Color(0x3a2a00) }) },
+const SHOT = { c: { col: 0x7a0810, g: 4, mat: meatMat }, t: { col: 0xe8cf9a, g: 0, mat: woodMat }, k: { col: 0xb00a12, g: 0, mat: glossy(0xc8141a, { emissive: new T.Color(0x3a0204) }) }, m: { col: 0xd9a400, g: 5, mat: glossy(0xffc21a, { emissive: new T.Color(0x3a2a00) }) },
   r: { col: 0x3f8a2a, g: 5, mat: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new T.Color(0x0a1a06) }) }, b: { col: 0x9fe8ff, g: 0, mat: glow(0x9fe8ff, 2.4) } };
 const relishGeo = (() => { // a lumpy ball of chopped pickle
   const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position, c = [], col = new T.Color(), v = new T.Vector3(), lump = {};
@@ -1744,9 +1820,9 @@ const relishGeo = (() => { // a lumpy ball of chopped pickle
   g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
 })();
 function shoot(from, col, dmg, speed, yawOff, size) {
-  const kind = col === 0x39d353 ? 'r' : col === 0xffc21a ? 'm' : col === 0x9fe8ff ? 'b' : 'k', K = SHOT[kind];
+  const kind = col === 0xf0a090 ? 'c' : col === 0xe8cf9a ? 't' : col === 0x39d353 ? 'r' : col === 0xffc21a ? 'm' : col === 0x9fe8ff ? 'b' : 'k', K = SHOT[kind];
   let m = shotPool.find(q => q.userData.kind === kind);
-  if (m) shotPool.splice(shotPool.indexOf(m), 1); else { m = new T.Mesh(kind === 'r' ? relishGeo : GEO.sphere, K.mat); m.userData.kind = kind; scene.add(m); }
+  if (m) shotPool.splice(shotPool.indexOf(m), 1); else { m = new T.Mesh(kind === 'r' ? relishGeo : kind === 'c' ? chunkGeo : kind === 't' ? TOOTHPICK_Z : GEO.sphere, K.mat); m.userData.kind = kind; scene.add(m); }
   m.visible = true;
   let dx = P.x - from.x, dy = P.y + 1.2 - from.y, dz = P.z - from.z; const l = Math.hypot(dx, dy, dz) || 1;
   dx /= l; dy /= l; dz /= l;
@@ -1766,6 +1842,7 @@ function dogGun(d, dt, dist) {
 }
 function bossBrain(d, dt) {
   const fin = d.boss === 'final', wm = 1 + 0.03 * G.wave;
+  if (d.def.style) styleBrain(d, dt, wm);
   if (fin) {
     d.t1 -= dt;
     if (d.t1 <= 0) { // ketchup + mustard machines take turns
@@ -1801,7 +1878,8 @@ function updateShots(dt) {
     s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt; s.t += dt * 22;
     m.position.set(s.x, s.y, s.z);
     if (wet) { const w = Math.sin(s.t) * 0.14, st = s.kind === 'm' ? 2.1 : 1.6; v1.set(s.x + s.vx, s.y + s.vy, s.z + s.vz); m.lookAt(v1); m.scale.set(s.size * (1 - w), s.size * (1 + w), s.size * st); }   // a stretched, wobbling glob
-    else if (s.kind === 'r') { m.rotation.x += dt * 5; m.rotation.z += dt * 3; m.scale.setScalar(s.size); } else m.scale.setScalar(s.size);
+    else if (s.kind === 'r' || s.kind === 'c') { m.rotation.x += dt * 5; m.rotation.z += dt * 3; m.scale.setScalar(s.size); }
+    else if (s.kind === 't') { v1.set(s.x + s.vx, s.y + s.vy, s.z + s.vz); m.lookAt(v1); m.scale.setScalar(s.size * 2.4); } else m.scale.setScalar(s.size);
     if (wet && (s.tr -= dt) <= 0) { s.tr = s.kind === 'm' ? 0.035 : 0.06; drop(s.x, s.y, s.z, s.vx * 0.2 + rand(-0.5, 0.5), s.vy * 0.2, s.vz * 0.2 + rand(-0.5, 0.5), s.col, 0.9, s.size * rand(0.2, 0.4), 12, 0.25); }
     const floor = s.y < 0.12, zwall = Math.abs(s.z) > HZ - 0.2;
     let dead = s.life <= 0 || floor || zwall || Math.abs(s.x) > HX, mark = floor || zwall;
@@ -1809,11 +1887,12 @@ function updateShots(dt) {
     if (!dead) for (const [px, pz, pr] of PILLARS) if (pr < 1.5 && (pr > 0.6 || s.y < BAL_H) && Math.hypot(s.x - px, s.z - pz) < pr) { dead = true; break; }
     if (!dead && Math.hypot(s.x - P.x, s.y - (P.y + 1), s.z - P.z) < 0.75 + s.size * 0.5) { hurtPlayer(s.dmg); dead = true; mark = false; }
     if (dead) {
-      if (s.kind === 'b') puff(s.x, Math.max(0.1, s.y), s.z, s.col, 4, 3, 0.3, 0.1);
+      if (s.kind === 'b' || s.kind === 't') puff(s.x, Math.max(0.1, s.y), s.z, s.col, 4, 3, 0.3, s.kind === 't' ? 0.05 : 0.1);
       else { // sauce bursts and leaves a mark
         const big = s.kind === 'm' ? 1.5 : 1;
         for (let k = 0, n = s.kind === 'm' ? 10 : 6; k < n; k++) drop(s.x, Math.max(0.1, s.y), s.z, rand(-3, 3), rand(0.5, 5), rand(-3, 3), s.col, 1, s.size * rand(0.25, 0.45), 14, 0.3);
         if (s.kind === 'r') chunk(s.x, Math.max(0.2, s.y), s.z, 0x3f8a2a, 4, 3, 1.2);
+        if (s.kind === 'c') { chunk(s.x, Math.max(0.2, s.y), s.z, 0xf2c21a, 9, 5, 1.6); SFX.splat(); }
         if (mark) { if (floor) splat(s.x, 0, s.z, s.size * 5 * big, s.col); else splat(s.x, s.y, Math.sign(s.z) * (HZ - 0.07), s.size * 6 * big, s.col, true); }
         if (Math.random() < 0.3) SFX.splat();
       }
@@ -2403,8 +2482,9 @@ function spawnNext() {
   }
   if (t === 'BOSS') {
     const tier = Math.floor(G.wave / BOSS_EVERY);
-    spawnDog(null, { kind: 'mini', tier, name: G.wave === 25 ? 'THE FOREMAN' : BOSSN[Math.min(tier, BOSSN.length) - 1],
-      def: { color: 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: 16 + 3 * tier, val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
+    const style = G.wave === 20 ? 'meaner' : G.wave === 25 ? 'thrower' : undefined;
+    spawnDog(null, { kind: 'mini', tier, name: G.wave === 20 ? 'WEINER THE MEANER' : G.wave === 25 ? 'THE FOREMAN' : BOSSN[Math.min(tier, BOSSN.length) - 1],
+      def: { style, color: style === 'meaner' ? 0x121216 : style ? 0xf2c21a : 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: 16 + 3 * tier, val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
   } else if (t === 'FINAL') {
     spawnDog(null, { kind: 'final', tier: 3, name: 'THE BIG BUN', def: { color: 0xc03a22, hp: 500, speed: 2.3, dmg: 22, val: 4, scale: 5.5 } });
   } else spawnDog(t);
@@ -2523,6 +2603,7 @@ function updateHud(dt) {
   else if (G.inBreak && waiting) h = 'The shield is down: ' + swapN.toLowerCase() + ' for the sucker gun and collect your cans';
   else if (G.inBreak) h = isTouch ? 'Upgrade, then start the next wave' : 'Press U to upgrade, ENTER to start the next wave';
   else if (G.wave === 1 && !G.won) h = 'Chase the hot dogs and hold ' + fireN + ' to punch them';
+  document.body.classList.toggle('paused', G.paused);
   const wk = U.weapon + '|' + P.wsel + '|' + P.sucker;
   if (wk !== updateHud.wk) { // the row of weapon boxes, bottom left
     updateHud.wk = wk; const bar = $('wbar'); bar.innerHTML = '';
@@ -2662,14 +2743,14 @@ const CINES = {
     if (t < 7.2) {
       const k = smooth((t - 0.3) / 2); room.exL.position.x = -1.6 - k * 3.1; room.exR.position.x = 1.6 + k * 3.1; room.hole.visible = false; room.beam.visible = false;
       const hz = lerp(-HZ + 8, -HZ + 0.8, clamp((t - 1.2) / 5.4, 0, 1)), w = t > 1.2 ? Math.sin(t * 7) : 0;
-      hero.visible = true; hero.position.set(0, Math.abs(w) * 0.03, hz); hero.rotation.y = 0; for (const [g, a] of heroLimbs) g.rotation.x = w * a;
-      camera.position.set(1.3, 2.4, hz + 4.6); camera.lookAt(0, 1.5, hz - 3);
+      hero.visible = true; hero.position.set(0, 0.012 + Math.abs(w) * 0.022, hz); poseHero(w);
+      camera.position.set(0.62 + Math.sin(t * 0.7) * 0.05, 1.72, hz + 2.05); camera.lookAt(-0.05, 1.3, hz - 2.5);   // close, over the shoulder
       if (t > 1.2 && (c.fs -= dt) <= 0) { c.fs = 0.45; SFX.step(); }
       if (t > 5.4) fade(1, '#fff');
     } else if (c.step === 0) { c.step = 1; hero.visible = false; fade(1, '#000'); bossRoom.visible = false; office.visible = true; paper.position.z = -0.9; setSong(null); acOn(); }
     else if (t > 8.4) {
       if (c.step === 1) { c.step = 2; fade(0); c.li = -1; c.lt = 2.2; c.ch = 0; c.shown = -1; G.skip = false; }
-      camera.position.set(Math.sin(t * 0.4) * 0.03, OFF_Y + 1.55, 1.7); camera.lookAt(0, OFF_Y + 1.5, -2);
+      camera.position.set(Math.sin(t * 0.4) * 0.03, OFF_Y + 1.62, 1.15); camera.lookAt(0, OFF_Y + 1.72, -2);
       if (c.step === 2) { // the conversation (click, tap or Enter moves it along)
         c.lt -= dt; c.ch += dt * 34; const cur = TALK[c.li];
         if (cur) { const n = Math.min(cur[1].length, Math.floor(c.ch)); if (n !== c.shown) { c.shown = n; $('dlgTxt').textContent = cur[1].slice(0, n); if (n % 3 === 0 && n < cur[1].length) tone('square', cur[0] ? 205 + rand(30) : 92 + rand(12), 70, 0.04, 0.035); } }
@@ -2862,16 +2943,45 @@ const codeHash = c => { let a = 7; for (const ch of c) a = (a * 31 + ch.charCode
 function drawSafe(msg, bad) { const d = $('safeDisp'); d.textContent = msg || (safeCode.replace(/./g, '●') + '○○○○○○').slice(0, 6); d.className = bad ? 'bad' : msg ? 'good' : ''; }
 function openSafe() {
   if (G.state !== 'play') return;
-  G.safeOpen = true; safeCode = ''; safeBusy = false; show($('safe'), true); $('safeWheel').className = ''; $('safeDoor').className = ownerOk ? 'gone' : ''; show($('safeIn'), ownerOk); drawSafe();
+  G.safeOpen = true; safeCode = ''; safeBusy = false; show($('safe'), true); $('safeWheel').className = ''; $('safeDoor').className = ownerOk ? 'gone' : ''; show($('safeIn'), ownerOk); drawSafe(); ownerSay('');
+  $('safe').classList.toggle('opened', ownerOk); if (ownerOk) heavenOn();
 }
-function closeSafe() { G.safeOpen = false; show($('safe'), false); }
+function closeSafe() { G.safeOpen = false; show($('safe'), false); $('safe').classList.remove('opened'); heavenOff(); }
+let heaven = null;
+function heavenOn() { // a choir of angels for as long as the safe is open
+  if (!A.ctx || heaven) return; const t = A.ctx.currentTime, out = A.ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.34, t + 1.6); out.connect(A.master);
+  const nodes = [], lfo = A.ctx.createOscillator(), lg = A.ctx.createGain(); lfo.frequency.value = 5.2; lg.gain.value = 4; lfo.connect(lg); lfo.start(); nodes.push(lfo);
+  for (const m of [60, 64, 67, 72, 76, 79]) for (const [type, det, v] of [['sine', -6, 0.07], ['sine', 7, 0.07], ['triangle', 0, 0.03]]) {
+    const o = A.ctx.createOscillator(), g = A.ctx.createGain(); o.type = type; o.frequency.value = mtof(m); o.detune.value = det; lg.connect(o.detune); g.gain.value = v * (m > 72 ? 0.6 : 1); o.connect(g); g.connect(out); o.start(); nodes.push(o);
+  }
+  const bell = setInterval(() => { if (A.ctx.state === 'running') { const f = mtof([84, 88, 91, 96, 91, 88][Math.floor(Math.random() * 6)]); toneAt(A.ctx.currentTime, 'sine', f, f, 1.6, 0.05); } }, 420);   // twinkling on top
+  if (A.music) A.music.gain.value = 0.1; heaven = { out, nodes, bell };
+}
+function heavenOff() {
+  if (!heaven) return; const h = heaven, t = A.ctx.currentTime; heaven = null; clearInterval(h.bell); h.out.gain.cancelScheduledValues(t); h.out.gain.setValueAtTime(h.out.gain.value, t); h.out.gain.linearRampToValueAtTime(0.0001, t + 0.5);
+  setTimeout(() => { for (const n of h.nodes) try { n.stop(); } catch (e) {} }, 600); if (A.music) A.music.gain.value = 0.5;
+}
+const DOG_SVG = '<svg viewBox="0 0 60 30"><rect x="2" y="10" width="56" height="17" rx="8.500" fill="#d9a55a"/><rect x="4" y="12" width="52" height="5" rx="2.500" fill="#f0c98a"/><rect x="0" y="5" width="60" height="12" rx="6" fill="#b8402c"/><rect x="4" y="7" width="40" height="2.500" rx="1.200" fill="#e07a5a"/><path d="M6 11q4-5 8 0t8 0 8 0 8 0 8 0 8 0" stroke="#ffd23c" stroke-width="2.500" fill="none" stroke-linecap="round"/></svg>';
+function safeBurst() { // hot dogs come flying out of the safe
+  for (let i = 0; i < 34; i++) setTimeout(() => {
+    const d = document.createElement('div'), a = rand(6.283), r = rand(40, 95); d.className = 'fly'; d.innerHTML = DOG_SVG;
+    d.style.setProperty('--dx', Math.cos(a) * r + 'vmax'); d.style.setProperty('--dy', Math.sin(a) * r * 0.7 - 12 + 'vmax'); d.style.setProperty('--r', rand(-900, 900) + 'deg'); d.style.width = rand(44, 96) + 'px'; d.style.animationDuration = rand(1.3, 2.4) + 's';
+    $('safe').appendChild(d); setTimeout(() => d.remove(), 2500); if (i % 6 === 0) SFX.pop();
+  }, i * 38);
+}
+function ownerSay(m) { $('ownerMsg').textContent = m; }
+function grantMoney(n) { G.money += n; save(); SFX.buy(); ownerSay('Added $' + n.toLocaleString() + '. You now have $' + Math.floor(G.money).toLocaleString() + '.'); }
+function unlockAll() { // every weapon, upgrade and ability
+  for (const b of BRANCHES) U[b.key] = b.nodes.length;
+  P.ammoBy = {}; P.wsel = U.weapon; buildVM(); buildSucker(); syncAbilities(); syncSucker(); P.hp = maxHp(); save(); SFX.win(); ownerSay('Every item unlocked.');
+}
 function safeKey(k) {
   if (ownerOk || safeBusy) return;
   if (k === 'C') { safeCode = ''; SFX.click(); drawSafe(); return; }
   if (k !== 'OK') { if (safeCode.length >= 6) return; safeCode += k; SFX.click(); drawSafe(); if (safeCode.length < 6) return; }
   if (codeHash(safeCode) === OWNER_HASH) { // the wheel spins, then the door swings open
     safeBusy = true; drawSafe('OPEN', false); SFX.buy(); SFX.power(); $('safeWheel').className = 'spin';
-    setTimeout(() => { $('safeDoor').className = 'open'; SFX.thump(); }, 1300);
+    setTimeout(() => { $('safeDoor').className = 'open'; SFX.thump(); $('safe').classList.add('opened'); heavenOn(); safeBurst(); }, 1300);
     setTimeout(() => { ownerOk = true; safeBusy = false; $('safeDoor').className = 'gone'; show($('safeIn'), true); }, 2100);
   } else { safeBusy = true; drawSafe('DENIED', true); SFX.nope(); $('safeBox').classList.add('shake'); setTimeout(() => { $('safeBox').classList.remove('shake'); safeCode = ''; safeBusy = false; drawSafe(); }, 900); }
 }
@@ -2884,6 +2994,9 @@ function jumpToWave(n) { // owner's tool: skip straight to the break before any 
 }
 { const keys = $('safeKeys'); for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK']) { const b = document.createElement('button'); b.textContent = k; if (k === 'OK') b.className = 'ok'; if (k === 'C') b.className = 'clr'; b.onclick = () => safeKey(k); keys.appendChild(b); }
   const grid = $('stageGrid'); for (let n = 1; n <= 30; n++) { const b = document.createElement('button'); b.textContent = n; if (n % 10 === 0 || n === 25) b.className = 'boss'; else if (n % 5 === 0) b.className = 'mini'; b.onclick = () => jumpToWave(n); grid.appendChild(b); } }
+{ const mg = $('moneyGrid'); for (let n = 50000; n <= 200000; n += 25000) { const b = document.createElement('button'); b.textContent = '$' + n.toLocaleString(); b.onclick = () => grantMoney(n); mg.appendChild(b); }
+  for (const tb of document.querySelectorAll('#ownerTabs button')) tb.onclick = () => { for (const o of document.querySelectorAll('#ownerTabs button')) o.classList.toggle('on', o === tb); for (const p of document.querySelectorAll('.otab')) show(p, p.id === 'tab-' + tb.dataset.t); ownerSay(''); SFX.click(); }; }
+$('btnUnlockAll').onclick = unlockAll;
 $('btnOwner').onclick = e => { e.stopPropagation(); openSafe(); };
 $('safeClose').onclick = closeSafe;
 $('btnRestart').onclick = restartNow;
@@ -3016,6 +3129,7 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('rp')) { startReload(); P.reload = P.reloadMax * (1 - +params.get('rp')); updatePlayer(0); }
   keys.KeyW = false;
   if (params.has('cans')) { setBossLabel('BIG FRANK'); for (let i = 0; i < 7; i++) { spawnCan(-1.5 + i * 0.5, 0.17, 4.2, 0, 0, 0, 5, i > 3); const c = cans[cans.length - 1]; c.rest = true; c.rx = i === 3 ? 1.57 : 0; c.rz = 0; } updateCans(0); }
+  if (params.has('tp')) { const q = params.get('tp').split(',').map(Number); P.x = q[0]; P.z = q[1]; P.yaw = q[2]; P.y = groundAt(P.x, P.z, 99); }
   if (params.has('look')) { P.pitch = +params.get('look'); P.sucker = false; syncSucker(); updatePlayer(0); for (let i = 0; i < 40; i++) updateSplats(0.05); }
   if (params.has('musictest')) { try { let n = 0; for (const k in ORCH) for (let i = 0; i < 128; i++) { playOrch(ORCH[k], i, A.ctx.currentTime + 0.2 + i * 0.01, 15 / ORCH[k].bpm); n++; } $('err').textContent += 'music ok ' + n + ' steps, ctx ' + A.ctx.state + '\n'; } catch (e) { $('err').textContent += 'MUSIC ERROR ' + e.message + '\n'; } }
   if (params.has('warm')) for (let i = 0; i < 80; i++) animateWorld(performance.now(), 0.05);

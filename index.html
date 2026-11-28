@@ -152,7 +152,25 @@ body.cine #warn,body.cine #alert{display:none}
 .wb.sel{border-color:#fff;color:#fff;background:rgba(27,124,255,.4);box-shadow:0 0 12px var(--c)}
 body.touch #wbar{bottom:auto;top:max(104px,calc(env(safe-area-inset-top) + 96px));max-width:44vw;flex-wrap:wrap}
 body.touch .wb{width:52px;height:36px;font-size:0}body.touch .wb svg.pic{width:46px;height:23px;margin-top:0}
-body.cine #wbar{display:none}
+body.cine #wbar,body.paused #wbar{display:none}
+#safe{overflow:hidden}
+#safe.opened::before{content:"";position:absolute;left:50%;top:45%;width:170vmax;height:170vmax;margin:-85vmax;background:repeating-conic-gradient(rgba(255,226,140,.13) 0 7deg,transparent 7deg 19deg);animation:rays 28s linear infinite;pointer-events:none}
+#safe.opened::after{content:"";position:absolute;left:50%;top:45%;width:110vmin;height:110vmin;margin:-55vmin;border-radius:50%;background:radial-gradient(rgba(255,236,170,.5),transparent 62%);animation:halo 2.4s ease-in-out infinite alternate;pointer-events:none}
+@keyframes rays{to{transform:rotate(360deg)}}@keyframes halo{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1.06)}}
+#safeBox,#safeClose{position:relative;z-index:2}
+#safe.opened #safeBox{box-shadow:0 0 70px 18px rgba(255,220,120,.6),0 20px 60px #000,inset 0 0 0 3px #d9b24a;border-color:#7a5a12}
+.fly{position:absolute;left:50%;top:45%;margin:-20px 0 0 -40px;pointer-events:none;z-index:4;animation:fly 1.8s cubic-bezier(.15,.65,.3,1) forwards;filter:drop-shadow(0 0 8px rgba(255,220,120,.9))}
+.fly svg{width:100%;display:block}
+@keyframes fly{from{transform:translate(0,0) rotate(0) scale(.2);opacity:1}80%{opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1.35);opacity:0}}
+#ownerTabs{display:flex;gap:6px;justify-content:center;margin:6px 0 10px;flex-wrap:wrap}
+#ownerTabs button{font-family:Orbitron,sans-serif;font-weight:800;font-size:12px;letter-spacing:2px;padding:7px 16px;border-radius:7px 7px 0 0;border:1px solid #7a5a12;border-bottom:3px solid #7a5a12;background:#1a1408;color:#c9a23a}
+#ownerTabs button.on{background:#ffc21a;color:#2a1c00;border-bottom-color:#fff2b0}
+#moneyGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#moneyGrid button{font-family:Orbitron,sans-serif;font-weight:800;font-size:clamp(11px,2.5vmin,14px);padding:11px 0;border-radius:7px;border:1px solid #2bff88;background:rgba(43,255,136,.16);color:#b6ffd2}
+#moneyGrid button:hover{background:rgba(43,255,136,.35)}
+#btnUnlockAll{margin-top:12px;width:100%;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;font-size:clamp(13px,3vmin,17px);padding:12px;border-radius:8px;border:1px solid #fff2b0;background:linear-gradient(#ffd84a,#c28a00);color:#2a1c00;box-shadow:0 0 16px rgba(255,194,26,.6)}
+#ownerMsg{min-height:1.2em;margin:9px 0 0;font-size:13px;color:#7dffb0}
+@media (max-width:520px){#moneyGrid{grid-template-columns:repeat(2,1fr)}}
 #btnOwner{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));font-family:Orbitron,sans-serif;font-size:10px;font-weight:800;letter-spacing:1.5px;padding:7px 10px;border-radius:6px;border:1px solid #7a5a00;background:#ffc21a;color:#2a1c00;box-shadow:0 0 10px rgba(255,194,26,.5)}
 #safe{z-index:9;background:rgba(2,4,10,.9)}
 #safeBox{position:relative;width:min(92vw,560px);height:min(74vh,400px);border-radius:14px;background:linear-gradient(145deg,#39424f,#161b23);border:6px solid #0c1016;box-shadow:0 20px 60px #000,inset 0 0 0 3px #4a5565;perspective:1400px;margin-bottom:14px}
@@ -339,9 +357,18 @@ body.cine #prompt{opacity:0}
     <div id="safeBox">
       <div id="safeIn" class="hidden">
         <h2>OWNER'S PANEL</h2>
-        <p class="lbl">PICK A STAGE</p>
-        <div id="stageGrid"></div>
-        <p class="key"><span class="k mini"></span> mini boss <span class="k boss"></span> boss</p>
+        <div id="ownerTabs"><button data-t="stages" class="on">STAGES</button><button data-t="money">MONEY</button></div>
+        <div id="tab-stages" class="otab">
+          <p class="lbl">PICK A STAGE</p>
+          <div id="stageGrid"></div>
+          <p class="key"><span class="k mini"></span> mini boss <span class="k boss"></span> boss</p>
+        </div>
+        <div id="tab-money" class="otab hidden">
+          <p class="lbl">ADD MONEY</p>
+          <div id="moneyGrid"></div>
+          <button id="btnUnlockAll">UNLOCK ALL ITEMS</button>
+        </div>
+        <p id="ownerMsg"></p>
       </div>
       <div id="safeDoor">
         <div id="safeWheel"><i></i><i></i><i></i><b></b></div>
@@ -355,6 +382,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=14"></script>
+<script src="game.js?v=15"></script>
 </body>
 </html>
