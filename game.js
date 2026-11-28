@@ -811,13 +811,13 @@ const worldStart = scene.children.length;
     for (let y = 310; y < 352; y += 8) { g.fillStyle = '#303030'; g.fillRect(338, y, 74, 3); }
     g.strokeStyle = '#181818'; g.lineWidth = 6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } g.beginPath(); g.moveTo(3, 0); g.lineTo(3, w); g.stroke();
   }, 3);
-  const floorGeo = (() => { // the floor, with a round hole cut in it for the grinder pit
+  const mkFloor = anim.mkFloor = (extra = []) => { // the floor, with a round hole cut in it for the grinder pit (and, later, whatever the roof knocks through it)
     const sh = new T.Shape(); sh.moveTo(-OUT_X, -HZ); sh.lineTo(OUT_X, -HZ); sh.lineTo(OUT_X, HZ); sh.lineTo(-OUT_X, HZ); sh.closePath();
-    const hole = new T.Path(); hole.absarc(PIT.x, -PIT.z, PIT.r, 0, Math.PI * 2, true); sh.holes.push(hole);
+    const hole = new T.Path(); hole.absarc(PIT.x, -PIT.z, PIT.r, 0, Math.PI * 2, true); sh.holes.push(hole); for (const h of extra) sh.holes.push(h);
     const g = new T.ShapeGeometry(sh, 56), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + OUT_X) / (OUT_X * 2), (p.getY(i) + HZ) / (HZ * 2)); return g;
-  })();
+  }, floorGeo = mkFloor();
   const floor = new T.Mesh(floorGeo, reflective(new T.MeshStandardMaterial({ map: tile, roughness: 0.4, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.55, 0.55), metalness: 0.45, envMapIntensity: 0.4, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.02 })));   // polished: it mirrors the room
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor); refl.hide.push(floor);
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor); refl.hide.push(floor); anim.floor = floor;
   const wallTex = canvasTex(512, 512, (g, w) => {
     g.fillStyle = '#0a0f19'; g.fillRect(0, 0, w, w);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#0d1422' : '#0b111c'; g.fillRect(6, i * 128 + 6, w - 12, 116); }
@@ -834,7 +834,7 @@ const worldStart = scene.children.length;
     m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m);
   };
   wall(OUT_X * 2, 0, -HZ, 0); wall(OUT_X * 2, 0, HZ, Math.PI); wall(HZ * 2, -OUT_X, 0, Math.PI / 2); wall(HZ * 2, OUT_X, 0, -Math.PI / 2);
-  const ceil = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), std(0x070b13, 0.7, 0.3)); ceil.rotation.x = Math.PI / 2; ceil.position.y = WALL_H; scene.add(ceil);
+  const ceil = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), std(0x070b13, 0.7, 0.3)); ceil.rotation.x = Math.PI / 2; ceil.position.y = WALL_H; scene.add(ceil); anim.ceil = ceil;
   // ceiling beams and light bars (some of these die as the facility falls apart)
   let bi = 0;
   for (let x = -66; x <= 66; x += 12) {
@@ -1250,7 +1250,7 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
     for (let i = 0; i < N; i++) {
       const k = i / (N - 1), y = BAL_H + 5 + k * (WALL_H - BAL_H - 6.5), t = mistTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3 + (i % 3), 2 + (i % 2)); t.offset.set(rand(1), rand(1));
       const m = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.2 + 0.5 * k, depthWrite: false, side: T.DoubleSide, color: new T.Color().setRGB(0.5 - 0.2 * k, 0.43 - 0.18 * k, 0.36 - 0.16 * k), fog: false }));
-      m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 5; scene.add(m); anim.mist.push(t); refl.hide.push(m);
+      m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 5; scene.add(m); anim.mist.push(t); refl.hide.push(m); (anim.roofFog = anim.roofFog || []).push(m);
     }
   }
   for (const s of [-1, 1]) { // pipe runs along the long walls, ducts across the ceiling
@@ -1993,7 +1993,7 @@ function spawnDog(type, opt = {}) {
     val: Math.max(1, Math.round(3 * (1 + 0.25 * (WV() - 1)) * def.val)) };
   d.maxHp = d.hp; if (FRY && !opt.kind) frySpawn(d);
   if (opt.at) { d.x = opt.at.x + rand(-2, 2); d.z = opt.at.z + rand(-2, 2); d.y = opt.at.y; d.state = 'walk'; puff(d.x, d.y + 1, d.z, 0xffffff, 6, 3, 0.4, 0.15); }
-  else if (opt.kind) { d.state = 'rise'; d.rise = 0; d.riseDur = 1.6; d.x = 0; d.z = G.level === 'boss' ? -8 : -3; d.y = -d.h - 0.6; d.spin = false; SFX.rumble(); }
+  else if (opt.kind && !opt.tubeIn) { d.state = 'rise'; d.rise = 0; d.riseDur = 1.6; d.x = 0; d.z = G.level === 'boss' ? -8 : -3; d.y = -d.h - 0.6; d.spin = false; SFX.rumble(); }
   else { d.state = 'tube'; d.x = TUBE.x + rand(-1, 1); d.y = TUBE.y + rand(-1.2, 0.5); d.z = -HZ + 0.6; d.vz = rand(8, 12); }
   g.scale.setScalar(sc); g.position.set(d.x, d.y, d.z); scene.add(g); dogs.push(d);
   return d;
@@ -2395,7 +2395,7 @@ function updateDogs(dt) {
     if (d.state === 'rise') riseBoss(d, dt);
     else if (d.state === 'tube') { // sliding down the glass pipe
       d.z += d.vz * dt; g.rotation.set(Math.PI / 2, 0, d.t * 5); g.scale.setScalar(d.sc);
-      if (d.z > TUBE.z - 0.5) { d.state = 'air'; d.vx = rand(-11, 11); d.vy = rand(1, 5); d.vz = rand(5, 15); g.rotation.z = 0; }
+      if (d.z > TUBE.z - 0.5) { d.state = 'air'; d.vx = rand(-11, 11); d.vy = rand(1, 5); d.vz = rand(5, 15); g.rotation.z = 0; if (def.mini) { d.vx = 0; d.vy = 13; d.vz = 10; SFX.roar(); puff(d.x, d.y, d.z, 0xffb347, 20, 8, 0.5, 0.2); } }
     } else if (d.state === 'air') {
       const py = d.y;
       d.vy -= 20 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
@@ -2405,6 +2405,7 @@ function updateDogs(dt) {
       if (d.y <= gy && d.vy <= 0) {
         d.y = gy; d.state = 'walk'; d.hop = 0; d.spin = false; g.rotation.x = 0;
         if (d.boss) { SFX.roar(); puff(d.x, d.y + 0.3, d.z, CYAN, 20, 6, 0.5, 0.2); }
+        if (def.mini) { SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.4, d.z, 0xffb347, 34, 10, 0.6, 0.25); shockwave(d.x, d.y, d.z, 9, 0); showMsg('MINI BOSS: ' + d.name, 2.6); }   // it lands with a crash
       }
     } else if (def.fb) fryBoss(d, dt);
     else {
@@ -2923,7 +2924,7 @@ function updatePlayer(dt) {
     P.vy = Math.min(7, P.vy + 45 * dt); P.fuel -= dt;
     if (Math.random() < 0.5) { spark(P.x, P.y, P.z, rand(-1, 1), -5, rand(-1, 1), Math.random() < 0.5 ? CYAN : BLUE, 0.4, 0.16, 0); SFX.jet(); }
   }
-  const gy = groundAt(P.x, P.z, P.y);
+  const gy = groundAt(P.x, P.z, P.y) - (BRK.on && P.y < 0.3 && inOil(P.x, P.z) ? 0.5 : 0);   // wading in an oil pit
   P.vy -= (FRY && G.special === 'grav' && !G.inBreak ? 10 : 25) * dt; let ny = P.y + P.vy * dt;
   for (const s of SURF) if (!s.solid && inSurf(s, P.x, P.z)) { // bump your head under the balcony
     const bot = surfH(s, P.x) - 0.35;
@@ -3282,7 +3283,7 @@ function sauceBomb() {
   if (U.moves < 4 || P.bombCd > 0 || G.state !== 'play' || G.inBreak || G.cine || G.deadT > 0) return;
   P.bombCd = 18; explode(P.x, P.y + 1, P.z, 8, 50 * dmgMult(), 0xffc21a); puff(P.x, P.y + 1, P.z, 0xd8161a, 30, 12, 0.8, 0.22);
 }
-function syncAbilities() { document.body.classList.toggle('has-dash', U.moves >= 2); document.body.classList.toggle('has-bomb', U.moves >= 4); if (FRY) { syncBuds(); buildFryBelt(); } }
+function syncAbilities() { document.body.classList.toggle('has-dash', U.moves >= 2); document.body.classList.toggle('has-bomb', U.moves >= 4); if (FRY) { syncBuds(); buildFryBelt(); syncBroken(); } }
 function setCovers(announce) {
   const on = G.wave >= 20;
   if (on && !coversOn) { if (announce) setTimeout(() => showMsg('COVER DEPLOYED: HIDE FROM THEIR SHOTS', 3), 2800); for (const s of SURF) if (s.cover && inSurf(s, P.x, P.z, 0.6)) P.z = s.z1 + 0.8; }
@@ -3294,12 +3295,16 @@ const hatch = new T.Group(); scene.add(hatch); hatch.visible = false;
   const r = new T.Mesh(new T.TorusGeometry(1, 0.03, 8, 48), glow(0xff2d2d, 4)); r.rotation.x = Math.PI / 2; r.position.y = 0.06;
   const p = new T.Mesh(new T.CircleGeometry(1, 40), holoMat(0xff2d2d, 1, 3)); p.rotation.x = -Math.PI / 2; p.position.y = 0.045;
   hatch.add(d, r, p); }
+const stew = new T.Group(); scene.add(stew); stew.visible = false;
+{ const s0 = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshStandardMaterial({ color: 0xc49a18, emissive: 0x6a4a00, emissiveIntensity: 0.12, roughness: 0.3 })); s0.rotation.x = -Math.PI / 2; s0.position.y = 0.035; stew.add(s0);
+  const rim = new T.Mesh(new T.TorusGeometry(1, 0.045, 8, 48), std(0xa87a10, 0.3, 0.1)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; stew.add(rim);
+  for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.2 + (i % 5) * 0.15; mesh(GEO.sphere, std([0xe07c2c, 0x5fae3a, 0xf2e3a8][i % 3], 0.6, 0), Math.cos(a) * r, 0.05, Math.sin(a) * r, 0.06, 0.03, 0.045, stew); } }
 function riseBoss(d, dt) {
   d.rise += dt; const t = clamp(d.rise / d.riseDur, 0, 1), e = t * t * (3 - 2 * t);
   d.y = lerp(-d.h - 0.6, 0, e); if (!d.out) d.g.rotation.set(0, G.cine ? Math.atan2(camera.position.x - d.x, camera.position.z - d.z) : Math.atan2(P.x - d.x, P.z - d.z), Math.sin(d.rise * 34) * 0.025); d.g.scale.setScalar(d.sc);
-  hatch.visible = true; hatch.position.set(d.x, 0, d.z); const hs = d.r * 2.5 * clamp(d.rise * 2.5, 0, 1); hatch.scale.set(hs, 1, hs);
-  if (Math.random() < 0.8) { const a = rand(6.28), r = d.r * 2.4; spark(d.x + Math.cos(a) * r, 0.1, d.z + Math.sin(a) * r, rand(-1, 1), rand(4, 11), rand(-1, 1), Math.random() < 0.5 ? 0xff2d2d : 0xff8a1f, 0.7, 0.1, 12); }
-  if (t >= 1 && !d.out) { d.out = true; SFX.roar(); SFX.boom(); puff(d.x, 0.4, d.z, 0xff3b2d, 40, 9, 0.7, 0.25); }
+  const H = FRY ? stew : hatch; H.visible = true; H.position.set(d.x, 0, d.z); const hs = d.r * 2.5 * clamp(d.rise * 2.5, 0, 1); H.scale.set(hs, 1, hs); stew.userData.s = hs;
+  if (Math.random() < 0.8) { const a = rand(6.28), r = d.r * 2.4; spark(d.x + Math.cos(a) * r, 0.1, d.z + Math.sin(a) * r, rand(-1, 1), rand(4, 11), rand(-1, 1), FRY ? 0xf2c21a : Math.random() < 0.5 ? 0xff2d2d : 0xff8a1f, 0.7, 0.1, 12); }
+  if (t >= 1 && !d.out) { d.out = true; SFX.roar(); SFX.boom(); puff(d.x, 0.4, d.z, FRY ? 0xf2c21a : 0xff3b2d, 40, 9, 0.7, 0.25); }
   if (d.out) { // hold a roaring pose until the cutscene is over
     if (d.def.style === 'thrower' && G.cine && G.cine.d === d) introRip(d, d.rise - d.riseDur, dt);
     else { const k = Math.abs(Math.sin((d.rise - d.riseDur) * 9)) * 0.08; d.g.scale.set(d.sc * (1 + k), d.sc * (1 - k * 0.6), d.sc * (1 + k)); }
@@ -3354,7 +3359,7 @@ function buildWave() {
 }
 function spawnNext() {
   const t = G.spawnQ.shift();
-  if (t === 'FBOSS') { const b = fbossAt(G.wave); spawnDog(null, { kind: 'mini', tier: 1, name: b.name, def: b.def }); return; }
+  if (t === 'FBOSS') { const b = fbossAt(G.wave); spawnDog(null, { kind: 'mini', tier: 1, name: b.name, def: b.def, tubeIn: !!b.mini }); return; }
   if (t === 'ELITE') {
     const d = spawnDog(null, { name: ELITE_NAMES[Math.floor(G.wave / 5) % ELITE_NAMES.length], def: { color: 0x8a2a18, hp: 16, speed: 3.5, dmg: 12, val: 3, scale: 2.1, elite: true } });
     addBar(d); showMsg('MINI BOSS: ' + d.name, 2.4); return;
@@ -3380,7 +3385,7 @@ function startWave() {
   showMsg(G.isFinal ? 'FINAL BOSS: THE BIG BUN' : G.bossWave ? (FRY && fbossAt(G.wave).mini ? 'MINI BOSS WAVE ' : 'BOSS WAVE ') + G.wave : G.wave === (FRY ? 14 : 21) ? 'THE WEINERS HAVE GUNS. BE CAREFUL' : 'WAVE ' + G.wave, G.wave === (FRY ? 14 : 21) ? 5 : 2.6);
   if (FRY && G.special && G.wave !== 14) showMsg('WAVE ' + G.wave + ' · ' + SPECIALS[G.special][0] + ': ' + SPECIALS[G.special][1], 4);
   setSong(G.bossWave ? (FRY ? fbossAt(G.wave).song : 'boss') : calmSong()); refreshBreak();
-  if (G.bossWave) { // the boss gets a proper entrance
+  if (G.bossWave && !(FRY && fbossAt(G.wave).mini)) { // the boss gets a proper entrance
     G.countdown = 0; msgTimer = 0; $('msg').style.opacity = 0; spawnNext();
     const d = dogs[dogs.length - 1]; d.riseDur = 3.4; startCine(d);
   }
@@ -3407,6 +3412,7 @@ function endWave() {
   else if (boss) showMsg('FACILITY SEEMS TO BE GETTING DAMAGED. KEEP MOVING', worn ? 7 : 3.6);
   else if (worn) showMsg('THE FACILITY IS WEARING DOWN', 7);
   if (worn || boss) startWearCine(); else showMsg('WAVE CLEARED: SHIELD DOWN', 2.2);
+  if (G.quakeNow) startQuake();
 }
 function updateWave(dt) {
   if (G.deadT > 0) { G.deadT -= dt; if (G.deadT <= 0) restartWave(); return; }
@@ -4328,7 +4334,7 @@ function jumpToWave(n) { // owner's tool: skip straight to the break before any 
   clearDogs(); clearCorpses(); cans.length = 0; SHRED.queue.length = 0; clearSplats(); chunks.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; globs.length = 0;
   if (G.level !== 'main') setLevel('main'); G.keyPhase = 0; keyObj.visible = false; G.isFinal = false; G.deadT = 0; G.spawnQ = []; G.countdown = 0;
   G.tut = null; tutArrow.visible = false; G.wave = n; G.inBreak = true; P.hp = maxHp(); Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, sucker: false });
-  applyStage(); setCovers(false); syncSucker(); syncCollapse(); setSong(calmSong()); save(); closeSafe(); resume(); refreshBreak(); showMsg('SKIPPED TO WAVE ' + n, 2.6);
+  applyStage(); setCovers(false); syncSucker(); syncCollapse(); if (FRY) syncBroken(); setSong(calmSong()); save(); closeSafe(); resume(); refreshBreak(); showMsg('SKIPPED TO WAVE ' + n, 2.6);
 }
 { const keys = $('safeKeys'); for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK']) { const b = document.createElement('button'); b.textContent = k; if (k === 'OK') b.className = 'ok'; if (k === 'C') b.className = 'clr'; b.onclick = () => safeKey(k); keys.appendChild(b); }
   const grid = $('stageGrid'); for (let n = 1; n <= 30; n++) { const b = document.createElement('button'); b.textContent = n; if (n % 10 === 0 || n === 25) b.className = 'boss'; else if (n % 5 === 0) b.className = 'mini'; b.onclick = () => jumpToWave(n); grid.appendChild(b); } }
@@ -4437,7 +4443,8 @@ function fryGuard(dmg) { // jacket potato cards, then the sour cream shield
   if (P.sh > 0) { const a = Math.min(P.sh, dmg); P.sh -= a; dmg -= a; tone('sine', 900, 500, 0.08, 0.06); puff(P.x, P.y + 1.2, P.z, 0xffffff, 5, 3, 0.25, 0.12); }
   return dmg;
 }
-function gravyK(d, dist, dt) { // frozen solid by the Frozen Fry Blaster
+function gravyK(d, dist, dt) { // frozen solid by the Frozen Fry Blaster, or frying in an oil pit
+  if (BRK.on && d.y < 0.5 && inOil(d.x, d.z)) { d.off -= 0.5; d.hp -= d.maxHp * 0.4 * dt; cook(d, d.mat, dt * 0.5, d.x, d.y + d.h * 0.4, d.z); if (Math.random() < dt * 10) drop(d.x + rand(-0.4, 0.4), 0, d.z + rand(-0.4, 0.4), rand(-1, 1), rand(2, 4), rand(-1, 1), 0xf7d267, 0.5, rand(0.04, 0.08), 12, 0); if (d.hp <= 0) oilDoomed.push(d); return 0.45; }
   if (d.frz > 0) { d.frz -= dt; if (d.flash <= 0) d.mat.emissive.setRGB(0.04, 0.16, 0.4); if (d.frz <= 0) d.mat.emissive.setRGB(0, 0, 0); return 0.3; }
   return 1;
 }
@@ -4507,7 +4514,7 @@ function updateBuds(dt) {
 /* ---------- recipe cards: one free pick after every stage ---------- */
 function fryStageEnd() {
   const ks = Object.keys(SPECIALS); G.special = !fbossAt(G.wave) && G.wave % 2 === 0 ? ks[Math.floor(Math.random() * ks.length)] : null;   // every second wave is a special one
-  G.cardT = G.wave % 2 ? 1.6 : 0; P.sh = maxSh();                                                                                          // and a recipe card after every second wave
+  G.cardT = G.wave % 2 ? 1.6 : 0; P.sh = maxSh(); if (G.wave === 21 && !BRK.on) G.quakeNow = true;                                                                                          // and a recipe card after every second wave
 }
 const CARD_COL = { salt: '#ff6a3a', hands: '#ff6a3a', hot: '#ff6a3a', dip: '#ffd23c', second: '#ffd23c', lucky: '#ffd23c', tips: '#ffd23c', long: '#ffd23c', skin: '#9fd8ff', cream: '#9fd8ff', feet: '#9fd8ff', budrate: '#8dff5a', budpow: '#8dff5a' };
 const deckSize = () => Object.values(G.cards).reduce((a, b) => a + b, 0);
@@ -4542,6 +4549,8 @@ function pickCard(i) {
 }
 window.addEventListener('keydown', e => { if (G.picking && /^(Digit|Numpad)[123]$/.test(e.code)) { e.preventDefault(); pickCard(+e.code.slice(-1) - 1); } }, true);
 function updateFry(dt) {
+  for (const d of oilDoomed.splice(0)) if (dogs.includes(d)) killDog(d);
+  if (BRK.on) updateBreak(dt);
   if (G.combo) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
   FB.n = 0; if (FB.tex && U.fbelt) FB.tex.offset.y += dt * (2.2 + 0.4 * U.fbelt) / FB.w;
   P.sh = P.sh || 0; P.shT = (P.shT || 0) - dt; const ms = maxSh(); if (P.shT <= 0 && P.sh < ms) P.sh = Math.min(ms, P.sh + ms * 0.25 * dt);
@@ -4555,12 +4564,104 @@ function fryHud() {
   setText($('specTxt'), G.special ? "TODAY'S SPECIAL: " + SPECIALS[G.special][0] : '');
   const n = deckSize(); show($('deck'), n > 0 || !!G.picking); setText($('deckN'), 'DECK ' + n);
 }
+/* ======================= THE EARTHQUAKE: after the wave 20 boss the roof comes in and the floor opens onto boiling oil ======================= */
+const BRK = { on: false, built: false, holes: [[-8, 2.5, 2.6], [15, -13, 2.4], [-22.5, 7, 2.8], [22.5, 4, 2.6], [-16, -16, 2.2], [11, 10.5, 2.0]], pits: [], slabs: [], shafts: [], n: 0, fog: false }, oilDoomed = [];
+const jag = (x, z, r, i) => Array.from({ length: 16 }, (_, k) => { const a = k / 16 * 6.283, q = r * (0.8 + 0.2 * Math.abs(Math.sin(k * 12.9898 + i * 78.233) * 43758.5453 % 1)); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; });   // a ragged outline
+const jagPath = (pts, sz) => { const q = new T.Path(); pts.forEach(([x, z], k) => k ? q.lineTo(x, z * sz) : q.moveTo(x, z * sz)); q.closePath(); return q; };
+function inOil(x, z) { for (let i = 0; i < BRK.pits.length; i++) { const h = BRK.holes[i]; if (BRK.pits[i].visible && Math.hypot(x - h[0], z - h[1]) < h[2] * 0.76) return true; } return false; }
+function buildBreak() {
+  if (BRK.built) return; BRK.built = true;
+  const sh = new T.Shape(); sh.moveTo(-OUT_X, -HZ); sh.lineTo(OUT_X, -HZ); sh.lineTo(OUT_X, HZ); sh.lineTo(-OUT_X, HZ); sh.closePath();
+  BRK.holes.forEach(([x, z, r], i) => sh.holes.push(jagPath(jag(x, z, r, i), 1))); anim.ceil.geometry.dispose(); anim.ceil.geometry = new T.ShapeGeometry(sh);
+  const skyT = canvasTex(512, 512, (g, w) => { // a sick evening sky
+    const gr = g.createRadialGradient(w * 0.5, w * 0.5, 10, w * 0.5, w * 0.5, w * 0.6); gr.addColorStop(0, '#f2e6a0'); gr.addColorStop(0.3, '#d9a04a'); gr.addColorStop(0.7, '#7a4a3a'); gr.addColorStop(1, '#2a1c2e'); g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 60; i++) { const x = rand(w), y = rand(w), r = rand(20, 80), c = g.createRadialGradient(x, y, 1, x, y, r); c.addColorStop(0, i % 4 ? 'rgba(40,30,40,.35)' : 'rgba(150,200,60,.25)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  });
+  const sky = BRK.sky = new T.Mesh(new T.PlaneGeometry(260, 260), new T.MeshBasicMaterial({ map: skyT, fog: false })); sky.rotation.x = Math.PI / 2; sky.position.y = WALL_H + 30; sky.visible = false; scene.add(sky);
+  const rock = new T.MeshStandardMaterial({ color: 0x1c140d, roughness: 0.95, side: T.BackSide }), roofM = new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8, side: T.DoubleSide }), tileM = std(0x9a968e, 0.5, 0.2), slabM = std(0x23262b, 0.55, 0.5), pipeM = std(0x8a96a8, 0.3, 0.9);
+  const oilM = new T.MeshStandardMaterial({ color: 0xd9901a, emissive: 0x7a3a00, emissiveIntensity: 0.55, roughness: 0.12 });
+  BRK.holes.forEach(([x, z, r], i) => {
+    const pit = new T.Group(); pit.position.set(x, 0, z); pit.visible = false; scene.add(pit); refl.hide.push(pit); BRK.pits.push(pit);
+    mesh(new T.CylinderGeometry(r * 1.02, r * 0.85, 1.5, 22, 1, true), rock, 0, -0.75, 0, 1, 1, 1, pit);
+    const oil = new T.Mesh(new T.CircleGeometry(r * 1.02, 26), oilM); oil.rotation.x = -Math.PI / 2; oil.position.y = -0.5; pit.add(oil);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + i, q = r * rand(0.98, 1.2), b = box(rand(0.4, 0.9), 0.1, rand(0.3, 0.7), tileM, Math.cos(a) * q, 0.04, Math.sin(a) * q, pit); b.rotation.set(rand(-0.3, 0.3), rand(6.28), rand(-0.3, 0.3)); b.castShadow = true; }   // broken tiles round the edge
+    mesh(new T.CylinderGeometry(r * 1.03, r * 1.03, 1.6, 20, 1, true), roofM, x, WALL_H + 0.8, z);                                                                                                                     // the thickness of the roof round the hole above
+    const sf = new T.Mesh(new T.CylinderGeometry(r * 0.85, r * 1.25, WALL_H, 20, 1, true), new T.MeshBasicMaterial({ color: 0xf2e6b0, transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+    sf.position.set(x, WALL_H / 2, z); sf.visible = false; sf.renderOrder = 6; scene.add(sf); refl.hide.push(sf); BRK.shafts.push(sf);                                                                              // daylight coming down through it
+    const g = new T.Group(), w = r * 2.25; box(w, 0.4, w, slabM, 0, 0, 0, g).castShadow = true; box(w * 0.3, 0.1, w * 0.8, std(0x3a3d42, 0.4, 0.4), w * 0.2, -0.24, 0, g); const pp = mesh(GEO.cylLo, pipeM, -w * 0.2, -0.3, 0, 0.12, w * 0.9, 0.12, g); pp.rotation.x = Math.PI / 2;
+    g.position.set(x, WALL_H - 0.2, z); scene.add(g); BRK.slabs.push({ g, state: 0, vy: 0 });                                                                                                                        // the piece of ceiling that plugs it, for now
+  });
+}
+function openPit(i) { // a slab has gone through the floor here
+  BRK.pits[i].visible = true; BRK.shafts[i].visible = true; BRK.n = Math.max(BRK.n, i + 1);
+  const old = anim.floor.geometry; anim.floor.geometry = anim.mkFloor(BRK.holes.map(([x, z, r], k) => BRK.pits[k].visible ? jagPath(jag(x, z, r * 0.94, k), -1) : null).filter(Boolean)); old.dispose();
+  const s = BRK.slabs[i], h = BRK.holes[i]; s.state = 2; s.g.position.set(h[0] + h[2] * 0.42, -0.5, h[1] - h[2] * 0.3); s.g.rotation.set(0.5, i * 1.3, 0.3); s.g.scale.setScalar(0.36);                                           // what is left of it, half sunk
+}
+function thinFog() { if (BRK.fog) return; BRK.fog = true; for (const m of anim.roofFog || []) m.material.opacity *= 0.4; }
+function syncBroken() { // past wave 20 the damage is already done
+  if (G.wave <= 20 || BRK.on || G.quakeNow || (G.cine && G.cine.kind === 'quake')) return;
+  buildBreak(); BRK.sky.visible = true; thinFog(); for (let i = 0; i < BRK.holes.length; i++) openPit(i); BRK.on = true;
+}
+function updateBreak(dt) {
+  for (let i = 0; i < BRK.pits.length; i++) { if (!BRK.pits[i].visible) continue; const [x, z, r] = BRK.holes[i]; // the oil rolls and spits
+    if (Math.random() < dt * 7) { const a = rand(6.28), q = rand(r * 0.8); drop(x + Math.cos(a) * q, -0.45, z + Math.sin(a) * q, rand(-0.4, 0.4), rand(1.2, 3), rand(-0.4, 0.4), Math.random() < 0.5 ? 0xf7d267 : 0xffe9a8, 0.45, rand(0.03, 0.07), 12, 0); }
+    if (Math.random() < dt * 1.5) drop(x + rand(-r, r) * 0.6, -0.2, z + rand(-r, r) * 0.6, rand(-0.2, 0.2), rand(0.7, 1.5), rand(-0.2, 0.2), 0xe6e2da, 1.4, rand(0.09, 0.16), -0.7, 0); }
+  for (const c of corpses) if (c.rest && c.y < 0.7 && c.y > -0.14 && inOil(c.x, c.z)) { c.y = Math.max(-0.15, c.y - dt * 0.8); c.g.position.y = c.y; c.mat.color.lerp(tmpCol.set(0xc98a2a), dt * 2); }   // dead ones sink in and fry; suck them out later
+  const inIt = G.deadT <= 0 && P.y < 0.25 && inOil(P.x, P.z); $('hurt').style.opacity = inIt ? 0.75 : BRK.wasIn ? 0 : $('hurt').style.opacity; BRK.wasIn = inIt;
+  if (inIt && !(DEBUG && params.has('god'))) { // it boils you: 20 health a second
+    P.hp -= 20 * dt; P.shT = 4; if ((BRK.sz = (BRK.sz || 0) - dt) <= 0) { BRK.sz = 0.22; noise(0.18, 0.1, rand(4200, 6200)); SFX.hurt(); }
+    for (let q = 0; q < 2; q++) drop(P.x + rand(-0.4, 0.4), P.y + 0.6, P.z + rand(-0.4, 0.4), rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5), 0xf7d267, 0.5, rand(0.04, 0.08), 12, 0);
+    if (P.hp <= 0) { if (G.inBreak) P.hp = 1; else { P.hp = 0; G.deadT = 3; SFX.die(); showMsg('YOU GOT DEEP FRIED', 2.8); input.fireM = false; $('hurt').style.opacity = 0; BRK.wasIn = false; } }
+  }
+}
+function startQuake() {
+  G.quakeNow = false; buildBreak(); G.cine = { kind: 'quake', t: 0 }; document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; P.sucker = false; syncSucker(); input.fireM = input.grabM = false; msgTimer = 0; $('msg').style.opacity = 0; refreshBreak(); setSong(null);
+  const n = $('news'); n.className = ''; $('newsHead').textContent = 'NUCLEAR WASTE IS POURING INTO THE OCEAN'; show(n, true);
+  [659, 784, 988, 1319].forEach((f, i) => tone('square', f, f, 0.16, 0.09, i * 0.13)); tone('sawtooth', 110, 110, 0.9, 0.07, 0.1);
+}
+CINES.quake = (c, dt) => {
+  c.t += dt; const t = c.t, NEWS = 9, h0 = BRK.holes[0]; vm.visible = false; suckVM.visible = false;
+  if (t < NEWS) { // the broadcast
+    camera.position.set(-31, 5, 12); camera.lookAt(0, 15, -5);
+    if (t > 4.6 && !c.n1) { c.n1 = 1; $('newsHead').textContent = 'MASSIVE EARTHQUAKE WARNING: TAKE COVER NOW'; $('news').classList.add('quake'); tone('square', 880, 880, 0.2, 0.1); tone('square', 880, 880, 0.2, 0.1, 0.3); SFX.quake(); }
+    if (t > 7.7 && !c.n2) { c.n2 = 1; $('news').classList.add('lost'); noise(1.2, 0.2, 3000); SFX.quake(); }
+    return;
+  }
+  if (!c.q1) { c.q1 = 1; show($('news'), false); SFX.alarm(); SFX.quake(); G.flicker = 5; BRK.sky.visible = true; thinFog(); }
+  const q = t - NEWS;
+  BRK.slabs.forEach((sl, i) => { // the roof lets go, one piece at a time
+    const rel = i ? 6.6 + (i - 1) * 0.7 : 2.6, g = sl.g, h = BRK.holes[i];
+    if (sl.state === 0) { if (q > rel - 1) { g.rotation.z = Math.sin(t * 44) * 0.03; if (Math.random() < 0.4) puff(h[0] + rand(-h[2], h[2]), WALL_H - 0.5, h[1] + rand(-h[2], h[2]), 0xffb347, 2, 2.5, 0.6, 0.08, 14); }
+      if (q > rel) { sl.state = 1; sl.vy = -2; SFX.zap(); SFX.crunch(); BRK.shafts[i].visible = true; } }
+    else if (sl.state === 1) { sl.vy -= 26 * dt; g.position.y += sl.vy * dt; g.rotation.x += dt * 0.55; g.rotation.z += dt * 0.35;
+      if (Math.random() < 0.6) drop(g.position.x + rand(-2, 2), g.position.y + 0.5, g.position.z + rand(-2, 2), rand(-1, 1), rand(0, 2), rand(-1, 1), 0x6a6e76, 0.8, rand(0.05, 0.1), 6, 0);
+      if (g.position.y <= 0.3) { // and goes straight through the floor
+        openPit(i); SFX.boom(); SFX.quake(); SFX.thump(); c.jolt = 0.5;
+        puff(h[0], 0.4, h[1], 0xb0a898, 40, 11, 0.9, 0.22, 12); puff(h[0], 0.3, h[1], 0xf7d267, 26, 9, 0.7, 0.16, 16);
+        for (let k = 0; k < 34; k++) { const a = rand(6.28), sp = rand(2, 7); drop(h[0] + Math.cos(a) * rand(h[2]), 0, h[1] + Math.sin(a) * rand(h[2]), Math.cos(a) * sp, rand(5, 13), Math.sin(a) * sp, 0xf0b93a, 1.1, rand(0.06, 0.12), 15, 0); }   // oil thrown up out of the hole
+        for (let k = 0; k < 20; k++) { if (chunks.length >= CHUNK_MAX) chunks.shift(); const v = rand(0.35, 0.6); chunks.push({ x: h[0] + rand(-2, 2), y: 0.3, z: h[1] + rand(-2, 2), vx: rand(-7, 7), vy: rand(3, 9), vz: rand(-7, 7), s: rand(0.07, 0.2), rx: rand(6), rz: rand(6), w: rand(-10, 10), life: rand(8, 14), col: new T.Color(v, v * 0.98, v * 0.94), rest: false, dry: true }); }
+      } }
+  });
+  if (Math.random() < dt * 16) rubble(1); if (Math.random() < dt * 0.7) SFX.quake();
+  c.jolt = Math.max(0, (c.jolt || 0) - dt); let sh = 0.07 + c.jolt * 0.5;
+  if (q < 2.6) { camera.position.set(-31, 5, 12); camera.lookAt(0, 15, -5); }                                                                          // the whole place shaking
+  else if (q < 6.2) { if (!c.cam) c.cam = findCam(h0[0], 1.5, h0[1], 13, 2.4, 0.9, {}); const sy = BRK.slabs[0].g.position.y; c.ly = lerp(c.ly ?? WALL_H * 0.6, Math.max(1, Math.min(sy, WALL_H * 0.6)), dt * 5);
+    camera.position.set(c.cam.x, 2.4, c.cam.z); camera.lookAt(h0[0], c.ly, h0[1]); }                                                                   // the first piece, followed all the way down
+  else if (q < 11.8) { camera.position.set(31, 8, 13); camera.lookAt(-2, 7 + Math.max(0, 9.5 - q) * 1.2, -5); }                                        // then the rest, from across the room
+  else { sh = 0.02; camera.position.set(h0[0] + 5.5, 1.5, h0[1] + 5); camera.lookAt(h0[0], lerp(2, WALL_H, smooth((q - 11.8) / 1.6)), h0[1]); }        // and a look up through the hole at the sky
+  camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+  if (q > 15) { // back to work
+    for (let i = 0; i < BRK.holes.length; i++) if (!BRK.pits[i].visible) openPit(i);
+    BRK.on = true; G.cine = null; document.body.classList.remove('cine'); if (inOil(P.x, P.z)) { P.x = 0; P.z = 6; } setSong(calmSong()); save(); refreshBreak();
+    showMsg('THE FLOOR IS OPEN: STAY OUT OF THE BOILING OIL', 6);
+  }
+};
 /* ======================= FRY FACTORY BOSSES: five fights with nothing in common ======================= */
 const MASHLING = { color: 0xf2ead8, hp: 0.9, speed: 4.6, dmg: 6, val: 1.2, scale: 0.75, split: true }, MASHBIT = { color: 0xf2ead8, hp: 0.35, speed: 5.6, dmg: 4, val: 0.6, scale: 0.45 };
 const FBOSSES = [
-  { name: 'POGO PETE', mini: true, song: 'fmini', def: { fb: 'hank', mini: true, color: 0xb5503c, hp: 110, speed: 3, dmg: 12, val: 2, scale: 2.6, lift: 0.4 } },            // wave 5: leaps on you and sends shockwaves across the floor
+  { name: 'POGO PETE', mini: true, song: 'fmini', def: { fb: 'hank', mini: true, color: 0xb5503c, hp: 40, speed: 3, dmg: 12, val: 2, scale: 2.6, lift: 0.4 } },            // wave 5: leaps on you and sends shockwaves across the floor
   { name: 'BARON VON BAKED', song: 'fboss', def: { fb: 'baron', color: 0xc9ced4, hp: 170, speed: 3, dmg: 16, val: 2.5, scale: 3.6 } },                                   // wave 10: foil armour and a bull charge; only hurts when he has hit a wall
-  { name: 'MOTHER MASH', mini: true, song: 'fmini', def: { fb: 'mash', mini: true, color: 0xf2ead8, hp: 190, speed: 3, dmg: 12, val: 2.2, scale: 3.3 } },                 // wave 15: a slow blob that sheds mashlings, which split again
+  { name: 'MOTHER MASH', mini: true, song: 'fmini', def: { fb: 'mash', mini: true, color: 0xf2ead8, hp: 60, speed: 3, dmg: 12, val: 2.2, scale: 3.3 } },                 // wave 15: a slow blob that sheds mashlings, which split again
   { name: 'OLD ROOTY', song: 'fboss', def: { fb: 'root', color: 0x6b4a2a, hp: 320, speed: 3, dmg: 16, val: 3, scale: 3.8 } },                                            // wave 20: tunnels under the floor, bursts up beneath you, sprays fries
   { name: 'KING EDWARD THE FRIED', song: 'fking', def: { fb: 'lord', color: 0x6a3a8a, hp: 450, speed: 3, dmg: 16, val: 4, scale: 4.2, lift: 0.15 } },                    // wave 25: flies on a hover throne, rains oil, calls down heat lamps
 ];
@@ -4611,9 +4712,14 @@ function heatLamp(x, z, r, delay, dmg) {
   fZones.push({ g, disc, beam, x, y, z, r, t: delay, t0: delay, dmg, done: 0 });
 }
 function updateBossFx(dt) {
+  if (stew.visible) { // it bubbles while the boss is alive, then drains away
+    const s0 = stew.userData.s || 1;
+    if (dogs.some(d => d.boss && d.state !== 'dying')) { if (Math.random() < dt * 9) drop(stew.position.x + rand(-0.8, 0.8) * s0, 0.08, stew.position.z + rand(-0.8, 0.8) * s0, 0, rand(1, 2.4), 0, 0xf7d267, 0.4, rand(0.05, 0.1), 12, 0); }
+    else { const q = stew.userData.s = s0 - dt * 3; if (q <= 0.05) stew.visible = false; else stew.scale.set(q, 1, q); }
+  }
   for (let i = fWaves.length - 1; i >= 0; i--) {
     const w = fWaves[i]; w.r += 13 * dt; w.m.scale.set(w.r, w.r, 5); w.m.material.opacity = 0.55 * Math.max(0, 1 - w.r / w.max);
-    if (!w.hit && G.deadT <= 0 && Math.abs(Math.hypot(P.x - w.x, P.z - w.z) - w.r) < 0.7 && P.y - w.y < 0.8 && P.y - w.y > -1) { w.hit = true; hurtPlayer(w.dmg); }   // jump it
+    if (!w.hit && w.dmg > 0 && G.deadT <= 0 && Math.abs(Math.hypot(P.x - w.x, P.z - w.z) - w.r) < 0.7 && P.y - w.y < 0.8 && P.y - w.y > -1) { w.hit = true; hurtPlayer(w.dmg); }   // jump it
     if (w.r >= w.max) { scene.remove(w.m); w.m.material.dispose(); fWaves.splice(i, 1); }
   }
   for (let i = fZones.length - 1; i >= 0; i--) {
@@ -4797,6 +4903,7 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   syncCollapse(); setSong(G.inBreak ? calmSong() : M.name);
   if (params.has('endwave')) { clearDogs(); G.spawnQ = []; G.countdown = 0; update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
+  if (params.has('quake')) { G.wave = 21; G.inBreak = true; clearDogs(); G.spawnQ = []; startQuake(); for (let i = 0, n = (+params.get('quake') || 0) * 60; i < n; i++) { update(1 / 60); animateWorld(i * 16.7, 1 / 60); } }
   if (params.has('u')) { for (const kv of params.get('u').split(',')) { const [k, v] = kv.split(':'); if (k in U) U[k] = +v; else if (k === 'special') G.special = v; else G.cards[k] = +v; } syncAbilities(); P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('intro') && G.cine) { const c = G.cine, q = params.get('intro').split(',').map(Number); if (q[0] === 20) finishIntro(); else if (q[0] === 6) { c.s = 5; c.st = 3.05; } else if (q[0] === 12) { c.s = 11; c.st = 8.85; I0(); } else if (q[0] === 11) { c.s = 10; c.st = 4.59; c.w1 = c.w2 = true; } else { c.s = q[0]; c.st = 0; } if (q[0] === 71) { c.s = 7; c.st = (q[2] || 0) * 3.7; q[1] = 0.2; } for (let i = 0, n = (q[1] || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
