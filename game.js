@@ -631,7 +631,7 @@ const worldStart = scene.children.length;
     for (let y = 310; y < 352; y += 8) { g.fillStyle = '#303030'; g.fillRect(338, y, 74, 3); }
     g.strokeStyle = '#181818'; g.lineWidth = 6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } g.beginPath(); g.moveTo(3, 0); g.lineTo(3, w); g.stroke();
   }, 3);
-  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.85, roughnessMap: floorR, normalMap: floorN, normalScale: new T.Vector2(0.3, 0.3), metalness: 0.25, envMapIntensity: 0.18, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.035 }));
+  const floor = new T.Mesh(new T.PlaneGeometry(OUT_X * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.93, metalness: 0.1, envMapIntensity: 0.1, emissiveMap: tileGlow, emissive: new T.Color(BLUE), emissiveIntensity: 0.02 }));   // matte: only the faintest reflection, nothing that can glint
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const wallTex = canvasTex(512, 512, (g, w) => {
     g.fillStyle = '#0a0f19'; g.fillRect(0, 0, w, w);
@@ -899,11 +899,11 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
   for (const b of anim.bars) { // soft shafts of light under every working ceiling lamp
     if (Math.abs(b.m.position.x) > HX) continue;
     const c = new T.Mesh(new T.CylinderGeometry(0.5, 3.4, WALL_H - 0.5, 14, 1, true), shaftMat); c.scale.z = 2.3; c.position.set(b.m.position.x, (WALL_H - 0.5) / 2 + 0.25, b.m.position.z); c.renderOrder = 6; W.add(c); b.cone = c;
-    const pl = new T.Mesh(new T.PlaneGeometry(9, 17), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.035, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(b.m.position.x, 0.02, b.m.position.z); pl.renderOrder = 4; W.add(pl); b.pool = pl;   // the pool of light it throws on the floor
+    const pl = new T.Mesh(new T.PlaneGeometry(9, 17), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.015, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(b.m.position.x, 0.02, b.m.position.z); pl.renderOrder = 4; W.add(pl); b.pool = pl;   // the pool of light it throws on the floor
   }
   const mistTex = canvasTex(256, 256, (g, w) => { for (let i = 0; i < 46; i++) { const x = rand(w), y = rand(w), r = rand(30, 90), gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,' + rand(0.1, 0.3) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) g.fillRect(x - r + ox, y - r + oy, 2 * r, 2 * r); } });
   anim.mist = [];
-  for (const [y, rp, op] of [[0.35, 5, 0.035], [0.9, 3, 0.02]]) { // ground mist drifting across the floor
+  for (const [y, rp, op] of [[0.35, 5, 0.015], [0.9, 3, 0.01]]) { // ground mist drifting across the floor
     const t = mistTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rp * 1.6, rp);
     const m = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshBasicMaterial({ map: t, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, color: 0x2f66ff, fog: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 5; W.add(m); anim.mist.push(t);
   }
@@ -921,7 +921,7 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
     mesh(GEO.cyl, metal, 0, 0, 0, 0.3, 0.3, 0.3, hub).rotation.x = Math.PI / 2; anim.fans.push(hub);
   }
   const haz = canvasTex(512, 512, (g, w) => { g.lineWidth = 34; g.strokeStyle = '#ffc21a'; g.setLineDash([36, 36]); g.strokeRect(24, 24, w - 48, w - 48); });
-  for (const [x, z, sx, sz] of [[SHRED.x, SHRED.z - 0.4, 12, 8], [TUBE.x, TUBE.z + 5, 10, 10]]) { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), new T.MeshBasicMaterial({ map: haz, transparent: true, opacity: 0.09, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); W.add(m); }
+  for (const [x, z, sx, sz] of [[SHRED.x, SHRED.z - 0.4, 12, 8], [TUBE.x, TUBE.z + 5, 10, 10]]) { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), new T.MeshBasicMaterial({ map: haz, transparent: true, opacity: 0.04, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); W.add(m); }
 })();
 // dust hanging in the air (both rooms)
 const dust = (() => { const n = isTouch ? 250 : 600, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = rand(-HX, HX); p[i * 3 + 1] = rand(0.3, WALL_H - 1); p[i * 3 + 2] = rand(-HZ, HZ); }
@@ -937,7 +937,7 @@ const bossRoom = new T.Group(), room = {}; bossRoom.visible = false; scene.add(b
   const tile = canvasTex(512, 512, (g, w) => { g.fillStyle = '#1c0808'; g.fillRect(0, 0, w, w); g.fillStyle = '#280b0b'; g.fillRect(14, 14, w - 28, w - 28); g.strokeStyle = '#0c0303'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, w - 10); });
   const tg = canvasTex(512, 512, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); g.strokeStyle = '#fff'; g.lineWidth = 3; g.shadowColor = '#fff'; g.shadowBlur = 8; g.beginPath(); g.moveTo(0, 2); g.lineTo(w, 2); g.moveTo(2, 0); g.lineTo(2, w); g.stroke(); });
   for (const t of [tile, tg]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(HX / 2, HZ / 2); }
-  const fl = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.4, metalness: 0.1, color: 0xff8a8a, emissiveMap: tg, emissive: new T.Color(0xff2a1a), emissiveIntensity: 0.14 }));
+  const fl = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshStandardMaterial({ map: tile, roughness: 0.9, metalness: 0.05, envMapIntensity: 0.1, color: 0xff8a8a, emissiveMap: tg, emissive: new T.Color(0xff2a1a), emissiveIntensity: 0.05 }));
   fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; R.add(fl);
   const wt = canvasTex(256, 256, (g, w) => { g.fillStyle = '#7a1010'; g.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#8e1616' : '#6a0c0c'; g.fillRect(4, i * 64 + 4, w - 8, 56); } g.strokeStyle = '#2a0505'; g.lineWidth = 4; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } g.beginPath(); g.moveTo(2, 0); g.lineTo(2, w); g.stroke(); });
   wt.wrapS = wt.wrapT = T.RepeatWrapping;
@@ -1268,7 +1268,7 @@ function splatTextures(kind) { // 0, 1: pools with satellites · 2: a directiona
 }
 for (let v = 0; v < 4; v++) {
   const { map, nrm } = splatTextures(v);
-  const m = new T.InstancedMesh(blobGeo, new T.MeshStandardMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(1.4, 1.4), transparent: true, depthWrite: false, roughness: 0.12, metalness: 0, envMapIntensity: 0.75, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), SPLAT_EACH);
+  const m = new T.InstancedMesh(blobGeo, new T.MeshStandardMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(0.35, 0.35), transparent: true, depthWrite: false, roughness: 0.55, metalness: 0, envMapIntensity: 0.2, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), SPLAT_EACH);
   m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.userData.n = 0; scene.add(m); splatMeshes.push(m);
   for (let i = 0; i < SPLAT_EACH; i++) m.setColorAt(i, WHITE);
 }
@@ -1655,7 +1655,7 @@ function killDog(d) {
 /* ---------- boss death: slump, fall on its face, bleed out, sink, and a fountain of golden franks ---------- */
 const pools = [];
 function addPool(x, z, col) {
-  const m = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshStandardMaterial({ color: col, roughness: 0.16, metalness: 0, envMapIntensity: 0.45, transparent: true, opacity: 0.94, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  const m = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0, envMapIntensity: 0.2, transparent: true, opacity: 0.94, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.scale.setScalar(0.01); m.receiveShadow = true; scene.add(m); pools.push(m);
   if (pools.length > 4) scene.remove(pools.shift()); return m;
 }
