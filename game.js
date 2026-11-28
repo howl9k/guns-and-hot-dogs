@@ -1480,13 +1480,14 @@ const fryGeo = FRY ? (() => { // a red carton, wider at the top, stuffed with fr
   for (let i = 0; i < 15; i++) p.push([GEO.box, M4(-0.11 + (i % 5) * 0.055 + rand(-0.01, 0.01), 0.07 + rand(0.07), -0.045 + Math.floor(i / 5) * 0.045, 0.036, 0.3 + rand(0.08), 0.036, rand(-0.14, 0.14), 0, rand(-0.22, 0.22)), i % 4 ? 0xf2c84a : 0xe2ac34]);
   return merge(p);
 })() : null;
-const canMat = FRY ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide }) : canMatOf(canTex), canMesh = new T.InstancedMesh(FRY ? fryGeo : canGeo, canMat, CAN_MAX), canMeshG = new T.InstancedMesh(FRY ? fryGeo : canGeo, FRY ? canMat : canMatOf(canTexG), 200);
-for (const m of [canMesh, canMeshG]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); }
+const canMat = FRY ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide }) : canMatOf(canTex), canMesh = new T.InstancedMesh(FRY ? fryGeo : canGeo, canMat, CAN_MAX), canMeshG = new T.InstancedMesh(FRY ? fryGeo : canGeo, FRY ? new T.MeshStandardMaterial({ color: 0xffd640, metalness: 0.5, roughness: 0.22, emissive: 0x6a4c00, side: T.DoubleSide }) : canMatOf(canTexG), 200),
+  canMeshS = new T.InstancedMesh(FRY ? fryGeo : canGeo, new T.MeshStandardMaterial({ color: 0xe3eaf2, metalness: 1, roughness: 0.18, envMapIntensity: 2, side: T.DoubleSide }), 200);   // solid gold and solid silver ones
+for (const m of [canMesh, canMeshG, canMeshS]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); }
 const cans = [];
 const dummy = new T.Object3D(), tmpCol = new T.Color(), WHITE = new T.Color(0xffffff), GOLD = new T.Color(0xffc21a);
-function spawnCan(x, y, z, vx, vy, vz, val, gold, thrown) {
+function spawnCan(x, y, z, vx, vy, vz, val, gold, thrown, silver) {
   if (cans.length >= CAN_MAX) sellCan(0);
-  cans.push({ x, y, z, vx, vy, vz, val, gold, rest: false, noGrab: thrown ? 0.8 : 0, thrown: !!thrown, rx: rand(6), rz: rand(6), spin: rand(4, 10) });
+  cans.push({ x, y, z, vx, vy, vz, val, gold, silver: !!silver, rest: false, noGrab: thrown ? 0.8 : 0, thrown: !!thrown, rx: rand(6), rz: rand(6), spin: rand(4, 10) });
 }
 let popAmt = 0, popT = 0;
 function sellCan(i) {
@@ -1511,7 +1512,7 @@ function updateCans(dt) {
   for (let i = cans.length - 1; i >= 0; i--) {
     const c = cans[i];
     if (c.noGrab > 0) c.noGrab -= dt;
-    if (grabbing && !locked && suckToward(c, vr, P.carry.length < cap)) { P.carry.push({ k: 1, val: c.val, gold: c.gold }); SFX.pickup(); P.gulp = 1; cans[i] = cans[cans.length - 1]; cans.pop(); continue; }
+    if (grabbing && !locked && suckToward(c, vr, P.carry.length < cap)) { P.carry.push({ k: 1, val: c.val, gold: c.gold, silver: c.silver }); SFX.pickup(); P.gulp = 1; cans[i] = cans[cans.length - 1]; cans.pop(); continue; }
     if (FRY && G.level === 'main' && !c.thrown && c.x >= FBELT.x0 - 0.15 && c.x < FBELT.x1 && Math.abs(c.z - FBELT.z) < 0.9 && Math.abs(c.y - (FBELT.y + 0.17)) < 0.09 && Math.abs(c.vy) < 2.5) { // riding the fry belt
       c.x += FBELT.spd * dt; c.z = clamp(c.z, FBELT.z - 0.6, FBELT.z + 0.6); c.y = FBELT.y + 0.17; c.vx = c.vy = c.vz = 0; c.rx = c.rz = 0; c.rest = true;
       if (c.x >= FBELT.x1) { c.rest = false; c.x = FBELT.x1 + 0.12; c.vx = 2.0; c.vy = 1.3; }   // tipped off the end, in front of the chute
@@ -1539,12 +1540,12 @@ function updateCans(dt) {
       if (Math.abs(c.vy) < 1.2 && Math.hypot(c.vx, c.vz) < 0.6) { c.rest = true; c.vx = c.vy = c.vz = 0; c.rx = 0; c.rz = 0; }
     }
   }
-  let n0 = 0, n1 = 0;
+  let n0 = 0, n1 = 0, n2 = 0;
   for (const c of cans) {
     dummy.position.set(c.x, c.y, c.z); dummy.rotation.set(c.rx, 0, c.rz); dummy.scale.setScalar(1); dummy.updateMatrix();
-    if (c.gold && n1 < 200) canMeshG.setMatrixAt(n1++, dummy.matrix); else canMesh.setMatrixAt(n0++, dummy.matrix);
+    if (c.gold && n1 < 200) canMeshG.setMatrixAt(n1++, dummy.matrix); else if (c.silver && n2 < 200) canMeshS.setMatrixAt(n2++, dummy.matrix); else canMesh.setMatrixAt(n0++, dummy.matrix);
   }
-  canMesh.count = n0; canMeshG.count = n1; canMesh.instanceMatrix.needsUpdate = true; canMeshG.instanceMatrix.needsUpdate = true;
+  canMesh.count = n0; canMeshG.count = n1; canMeshS.count = n2; canMesh.instanceMatrix.needsUpdate = true; canMeshG.instanceMatrix.needsUpdate = true; canMeshS.instanceMatrix.needsUpdate = true;
   popT -= dt;
   if (popAmt > 0 && popT <= 0) {
     const el = document.createElement('div'); el.className = 'pop'; el.textContent = '+$' + fmt(popAmt);
@@ -1556,7 +1557,7 @@ function updateCans(dt) {
   for (let i = SHRED.queue.length - 1; i >= 0; i--) {
     const q = SHRED.queue[i]; q.t -= dt;
     if (q.t <= 0) { // a can pops out of the canner's spout
-      if (FRY) spawnCan(FBELT.x0 + 0.25, FBELT.y + 0.17, FBELT.z + rand(-0.45, 0.45), 0, 0, 0, q.val, q.gold, false);   // a carton of fries slides out onto the belt
+      if (FRY) spawnCan(FBELT.x0 + 0.25, FBELT.y + 0.17, FBELT.z + rand(-0.45, 0.45), 0, 0, 0, q.val, q.gold, false, q.silver);   // a carton of fries slides out onto the belt
       else if (U.belt) spawnCan(-0.8, 1.85, 17.5 + rand(-0.2, 0.2), rand(0.6, 1.2), 0.6, rand(-0.2, 0.2), q.val, q.gold, false); else spawnCan(-1.15, 1.72, 17.4 + rand(-0.15, 0.15), rand(1.6, 3.8), rand(1.2, 3), rand(-1.2, 1.2), q.val, q.gold, false);
       SHRED.kick = 1; SHRED.queue.splice(i, 1); tone('square', 520, 300, 0.05, 0.05); for (let k = 0; k < 3; k++) drop(-1.15, 1.75, 17.4, rand(0.5, 2), rand(0.5, 1.5), rand(-0.6, 0.6), 0xaab4c2, 0.6, 0.05, -1, 0);
     }
@@ -2084,10 +2085,10 @@ function damageDog(d, amt, hx, hy, hz) {
 const CORPSE_MAX = isTouch ? 70 : 150;
 const corpses = [];
 function freeCorpse(c) { scene.remove(c.g); c.g.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); c.mat.dispose(); }
-function shredValue(c) { SHRED.queue.push({ t: PASTE_T_() + rand(0.4), val: c.val, gold: c.gold }); }   // the can appears once the paste has made it down the pipe
+function shredValue(c) { SHRED.queue.push({ t: PASTE_T_() + rand(0.4), val: c.val, gold: c.gold, silver: c.silver }); }   // the can appears once the paste has made it down the pipe
 const paste = []; // blobs of hot dog paste and blood on their way through the glass pipe
-function emitPaste(col, gold) {
-  if (FRY) { for (let k = 0; k < 4; k++) paste.push({ t: -k * 0.045, sp: 1 / PASTE_T_(), a: rand(6.28), r: rand(0, 0.05), s: rand(0.19, 0.25), w: rand(-2.5, 2.5), col: gold ? 0xd9a400 : [0xc98a2a, 0xd9a03a, 0xb87a22, 0xcf932c][k] }); return; }   // whole fried chunks tumbling along
+function emitPaste(col, gold, silver) {
+  if (FRY) { for (let k = 0; k < 4; k++) paste.push({ t: -k * 0.045, sp: 1 / PASTE_T_(), a: rand(6.28), r: rand(0, 0.05), s: rand(0.19, 0.25), w: rand(-2.5, 2.5), col: gold ? 0xffc21a : silver ? 0xd8dee6 : [0xc98a2a, 0xd9a03a, 0xb87a22, 0xcf932c][k] }); return; }   // whole fried chunks tumbling along
   for (let k = 0; k < 22; k++) paste.push({ t: -k * 0.012 - rand(0.01), sp: 1 / PASTE_T_() * rand(0.93, 1.07), a: rand(6.28), r: rand(0.12, 0.2), s: rand(0.08, 0.15), w: rand(-3, 3), col: k % 3 === 0 ? 0x6e050b : gold ? 0xd9a400 : k % 3 === 1 ? 0xd98a8a : col }); }
 function updatePaste(dt) {
   const m = anim.pasteMesh, st = anim.pipeStain.material; let n = 0;
@@ -2280,9 +2281,9 @@ function bossDying(d, dt) {
   g.position.set(d.x, d.y + 0.3 * sc * fall - sink * sc * 0.75, d.z);
   if (sink > 0 && sink < 1 && Math.random() < 0.3) drop(cx + rand(-1, 1) * sc, 0.1, cz + rand(-1, 1) * sc, rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5), 0xb00a12, 0.8, 0.05, 15, 0);
   if (t >= 5.9) { // and then the golden hot dogs come shooting up out of it
-    if (G.level === 'main' && G.paidBoss !== G.wave && (d.spout = (d.spout || 0) + dt) > 0.07 && (d.spouted || 0) < 16) {
+    if (G.level === 'main' && G.paidBoss !== G.wave && (d.spout = (d.spout || 0) + dt) > 0.07 && (d.spouted || 0) < (d.def.mini ? 8 : 16)) {
       d.spout = 0; d.spouted = (d.spouted || 0) + 1; SFX.pop();
-      spawnCorpse(cx + rand(-0.5, 0.5), 0.6, cz + rand(-0.5, 0.5), rand(-4.5, 4.5), rand(12, 19), rand(-4.5, 4.5), 0.8, 0, Math.round(d.val * 8 * moneyMult()), true);
+      spawnCorpse(cx + rand(-0.5, 0.5), 0.6, cz + rand(-0.5, 0.5), rand(-4.5, 4.5), rand(12, 19), rand(-4.5, 4.5), 0.8, 0, Math.round(d.val * (d.def.mini ? 4 : 8) * moneyMult()), !d.def.mini, !!d.def.mini);
       for (let k = 0; k < 3; k++) drop(cx, 0.3, cz, rand(-3, 3), rand(6, 13), rand(-3, 3), BLOOD(), 1.2, 0.06, 15, 1);
     }
     if (t >= 7.2 || G.level !== 'main') { G.paidBoss = G.wave; if (d.boss === 'final') G.keyPos = { x: cx, z: cz }; removeDog(d); d.mat.dispose(); if (d.body.userData.own) d.body.geometry.dispose(); }
@@ -2302,11 +2303,11 @@ function updateCorpses(dt) {
       if (!c.fz) { c.fz = 1; SFX.splat(); noise(0.5, 0.12, 5200); for (let q = 0; q < 18; q++) { const a = rand(6.28), sp = rand(1, 3.5); drop(bx, -0.25, bz, Math.cos(a) * sp, rand(2.5, 6), Math.sin(a) * sp, 0xf0b93a, 0.9, rand(0.04, 0.08), 15, 0); } }   // splash
       c.g.position.set(lerp(c.sx0, bx, in1), lerp(c.sy0, -0.36, in1) + Math.sin(e * 26) * 0.035 * in1 - out * 1.0, lerp(c.sz0, bz, in1));
       c.g.rotation.set(e * 5, lerp(c.ry || 0, 0.6, in1), lerp(c.rz || 0, Math.PI / 2, in1)); c.g.scale.setScalar(c.sc * (1 - out * 0.55));
-      c.mat.color.lerp(tmpCol.set(e < 0.8 ? 0xd9962e : 0xb5701c), dt * 1.3); c.mat.roughness = Math.max(0.3, c.mat.roughness - dt * 0.25);                              // crisping up
+      if (!c.gold && !c.silver) c.mat.color.lerp(tmpCol.set(e < 0.8 ? 0xd9962e : 0xb5701c), dt * 1.3); c.mat.roughness = Math.max(0.3, c.mat.roughness - dt * 0.25);                              // crisping up
       for (let q = 0; q < 2; q++) drop(bx + rand(-0.6, 0.6) * c.sc, -0.3, bz + rand(-0.4, 0.4), rand(-0.5, 0.5), rand(0.8, 2.6), rand(-0.5, 0.5), q ? 0xf7d267 : 0xffe9a8, 0.45, rand(0.025, 0.055), 12, 0);   // bubbles spitting
       if (Math.random() < dt * 16) drop(bx + rand(-0.8, 0.8), 0, bz + rand(-0.6, 0.6), rand(-0.2, 0.2), rand(0.7, 1.7), rand(-0.2, 0.2), 0xe6e2da, 1.3, rand(0.07, 0.14), -0.7, 0);                         // steam
       if (Math.floor(was * 5) !== Math.floor(c.shred * 5)) noise(0.3, 0.07, rand(4200, 6200));
-      if (c.shred <= 0) { shredValue(c); emitPaste(c.col, c.gold); SHRED.kick = Math.max(SHRED.kick, 0.3); tone('sine', 220, 90, 0.25, 0.08); freeCorpse(c); corpses.splice(i, 1); }
+      if (c.shred <= 0) { shredValue(c); emitPaste(c.col, c.gold, c.silver); SHRED.kick = Math.max(SHRED.kick, 0.3); tone('sine', 220, 90, 0.25, 0.08); freeCorpse(c); corpses.splice(i, 1); }
       continue;
     }
     if (c.shred !== undefined) { // it drops onto the rollers, the teeth catch it, and it is slowly crushed flat and dragged down through the gap
@@ -2955,7 +2956,7 @@ function updatePlayer(dt) {
     suck.bulge.visible = on; if (on) { const sw3 = 1 + Math.sin(gq * Math.PI) * 0.3; suck.bulge.position.z = bz; suck.bulge.scale.set(suck.r * 1.65 * sw3, suck.r * 1.65 * sw3, 0.1); }
     for (const r of suck.rings) { if (r.userData.spin) { r.visible = pw > 0.04; r.scale.setScalar(0.3 + 0.7 * pw); r.rotation.z += dt * 6 * r.userData.spin * pw; continue; } const near = on ? Math.max(0, 1 - Math.abs(r.position.z - bz) / 0.09) : 0; r.scale.setScalar(1 + near * 0.55 + (sucking ? 0.22 * Math.max(0, Math.sin(G.time * 22 + r.position.z * 26)) : 0)); }
     const fill = P.carry.length / VAC_CAP[U.vac], shown = P.carry.length ? Math.max(1, Math.ceil(fill * suck.tank.length)) : 0;
-    suck.tank.forEach((m, q) => { m.visible = q < shown; if (!m.visible) return; const it = P.carry[Math.max(0, P.carry.length - 1 - q)]; m.material.color.setHex(it.k ? 0xc9d2dc : it.gold ? 0xffc21a : it.col); m.rotation.y += dt * (0.5 + pw * 10) * (q % 2 ? 1 : -1); m.position.x = m.userData.x + Math.sin(G.time * 33 + q * 2) * 0.004 * (pw + (on ? 1.5 : 0)); });
+    suck.tank.forEach((m, q) => { m.visible = q < shown; if (!m.visible) return; const it = P.carry[Math.max(0, P.carry.length - 1 - q)]; m.material.color.setHex(it.gold ? 0xffc21a : it.silver ? 0xe3eaf2 : it.k ? 0xc9d2dc : it.col); m.rotation.y += dt * (0.5 + pw * 10) * (q % 2 ? 1 : -1); m.position.x = m.userData.x + Math.sin(G.time * 33 + q * 2) * 0.004 * (pw + (on ? 1.5 : 0)); });
     suck.leds.forEach((l, q) => { l.visible = fill > q / 5 + 0.001; });
     let nd = 0; for (const it of P.carry) if (!it.k) nd++; const ck = nd + '|' + P.carry.length + '|' + (fill >= 1);
     if (ck !== suck.ck) { suck.ck = ck; drawCount(nd, P.carry.length - nd, fill >= 1); }
@@ -3118,7 +3119,7 @@ function eject() { // fire whatever is in the sucker gun: hot dogs for the shred
     if (i < 0) i = P.carry.length - 1;
     const it = P.carry.splice(i, 1)[0], x = P.x + fwd.x * 0.8, y = P.y + 1.5 + fwd.y * 0.8, z = P.z + fwd.z * 0.8;
     const vx = fwd.x * spd + rand(-0.8, 0.8), vy = fwd.y * spd + 3 + rand(-0.5, 0.5), vz = fwd.z * spd + rand(-0.8, 0.8);
-    if (it.k) spawnCan(x, y, z, vx, vy, vz, it.val, it.gold, true);
+    if (it.k) spawnCan(x, y, z, vx, vy, vz, it.val, it.gold, true, it.silver);
     else { const c = it.c; Object.assign(c, { x, y, z, vx, vy, vz, rest: false, thrown: true, noGrab: 0.8, wx: rand(4, 9), wz: rand(-4, 4) }); c.g.position.set(x, y, z); addCorpse(c); }
   }
   SFX.throw_(); P.kick = 1; P.cd = 1 / (5 + 2 * U.throw);
@@ -4907,6 +4908,7 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('endwave')) { clearDogs(); G.spawnQ = []; G.countdown = 0; update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('quake')) { G.wave = 21; G.inBreak = true; clearDogs(); G.spawnQ = []; startQuake(); for (let i = 0, n = (+params.get('quake') || 0) * 60; i < n; i++) { update(1 / 60); animateWorld(i * 16.7, 1 / 60); } }
+  if (params.has('cantest')) { for (let i = 0; i < 9; i++) spawnCan(-1.6 + (i % 3) * 0.9, 0.4, 17.2 + Math.floor(i / 3) * 0.7, 0, 0, 0, 5, i % 3 === 0, false, i % 3 === 1); for (let i = 0; i < 3; i++) spawnCorpse(-2 + i * 1.6, 1, 14.6, 0, 0, 0, 0.9, 0xc9a56b, 5, i === 0, i === 1); G.inBreak = true; for (let i = 0; i < 90; i++) update(1 / 60); }
   if (params.has('u')) { for (const kv of params.get('u').split(',')) { const [k, v] = kv.split(':'); if (k in U) U[k] = +v; else if (k === 'special') G.special = v; else G.cards[k] = +v; } syncAbilities(); P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('intro') && G.cine) { const c = G.cine, q = params.get('intro').split(',').map(Number); if (q[0] === 20) finishIntro(); else if (q[0] === 6) { c.s = 5; c.st = 3.05; } else if (q[0] === 12) { c.s = 11; c.st = 8.85; I0(); } else if (q[0] === 11) { c.s = 10; c.st = 4.59; c.w1 = c.w2 = true; } else { c.s = q[0]; c.st = 0; } if (q[0] === 71) { c.s = 7; c.st = (q[2] || 0) * 3.7; q[1] = 0.2; } for (let i = 0, n = (q[1] || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
