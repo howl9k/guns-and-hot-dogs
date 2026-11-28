@@ -2066,7 +2066,7 @@ function rayCorpse(ox, oy, oz, dx, dy, dz, range) {
 }
 function damageDog(d, amt, hx, hy, hz) {
   if (d.hp <= 0 || d.state === 'dying') return;
-  if (FRY) { if (d.def.fb && d.arm === 0) return; if (d.def.mini) { if (G.time - (d.hitT || -9) < 0.12) return; d.hitT = G.time; amt = d.maxHp / 16 + 0.001; } else amt = fryHit(d, amt); }   // a mini boss goes down in 16 hits
+  if (FRY) { if (d.def.fb && d.arm === 0) return; if (d.def.fb && d.arm > 1) amt *= d.arm; if (d.def.fb === 'baron' && curW === 'sixer') amt *= 1.6; if (d.def.mini) { if (G.time - (d.hitT || -9) < 0.12) return; d.hitT = G.time; amt = d.maxHp / 16 + 0.001; } else amt = fryHit(d, amt); }   // a mini boss goes down in 16 hits
   const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   if (hx === undefined) { hx = d.x - ux * d.r; hz = d.z - uz * d.r; hy = d.y + d.off + rand(0.4, 1.3) * d.sc; }
   d.hp -= amt; d.flash = 0.07; d.mat.emissive.setRGB(1.2, 1.2, 1.2); dent(d, hx, hy, hz); knockItems(d, hx, hy, hz, ux, uz);
@@ -2758,7 +2758,7 @@ function buildVM() {
       b(0.036, 0.06, 0.2, metal, 0, 0.1, -0.02); cz(0.02, 0.02, 0.3, steel, 0, 0.118, -0.27); b(0.016, 0.02, 0.24, dark, 0, 0.09, -0.24); b(0.008, 0.02, 0.012, chrome, 0, 0.145, -0.4); b(0.012, 0.045, 0.02, chrome, 0, 0.14, 0.07).rotation.x = -0.5;
       const cyl = new T.Group(), p0 = par; cyl.position.set(0, 0.1, -0.04); par.add(cyl); par = cyl; cz(0.052, 0.052, 0.1, steel, 0, 0, 0);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; mesh(GEO.sphere, spudM, Math.cos(a) * 0.031, Math.sin(a) * 0.031, 0.05, 0.014, 0.014, 0.01, cyl); cz(0.006, 0.006, 0.102, dark, Math.cos(a + 0.52) * 0.05, Math.sin(a + 0.52) * 0.05, 0); }
-      par = p0; mag(-0.07, 0.1, 0.02, () => { mesh(GEO.sphere, spudM, 0, 0, 0, 0.02, 0.02, 0.028, par); }, { style: 'six', part: cyl, part0: cyl.position.clone(), tilt: [0.1, 0.25, 0.5] });
+      par = p0; mag(-0.07, 0.1, 0.02, () => { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; mesh(GEO.sphere, spudM, Math.cos(a) * 0.031, Math.sin(a) * 0.031, -0.012, 0.014, 0.014, 0.022, par); } cz(0.04, 0.04, 0.008, chrome, 0, 0, 0.012); cz(0.012, 0.012, 0.04, dark, 0, 0, 0.034); }, { style: 'six', part: cyl, part0: cyl.position.clone(), tilt: [0.1, 0.25, 0.5] });
     }
     if (w === 'ak') { // Tater-47: wood furniture, a curved magazine of tots, a charging handle on the side
       hold(R, 0, 0, 0); lh(-0.005, 0.025, -0.36); stock(); const magM = std(0xb5701c, 0.5, 0.2);
@@ -3014,14 +3014,15 @@ function updatePlayer(dt) {
     if (hands.spinPart) hands.spinPart.rotation.z += dt * 42 * (P.spin || 0);
     if (r.style === 'six') r.part.rotation.z += ((P.cylT || 0) - r.part.rotation.z) * Math.min(1, dt * 20);
     if (p >= 1) { m.visible = r.style !== 'six' && (!r.hideEmpty || P.ammo > 0); m.position.set(S[0], S[1], S[2]); m.rotation.set(0, 0, 0); L.position.set(hands.Lx, hands.Ly, hands.Lz); if (r.bolt) r.bolt.position.copy(r.bolt0); if (r.part) r.part.position.copy(r.part0); }
-    else if (r.style === 'six') { // swing the cylinder out, thumb six potatoes in one at a time, flick it shut
-      const open = smooth(p / 0.14) * (1 - smooth((p - 0.84) / 0.08)), sx = S[0] - 0.1, sy = S[1] - 0.12, sz = S[2] + 0.1; tilt = open; r.part.position.set(r.part0.x - 0.07 * open, r.part0.y, r.part0.z);
-      if (p < 0.2) { m.visible = false; const e = smooth(p / 0.2); L.position.set(lerp(hands.Lx, sx, e), lerp(hands.Ly, sy, e), lerp(hands.Lz, sz, e));
-        if (p > 0.12 && !P.seated) { P.seated = true; SFX.click(); v1.set(S[0], S[1], S[2]); vm.localToWorld(v1); for (let q = 0; q < 6; q++) drop(v1.x, v1.y, v1.z, rand(-1, 1), rand(0, 1.5), rand(-1, 1), 0x8a6a3a, 1.2, 0.03, 14, 0); } }   // the spent skins fall out
-      else if (p < 0.84) { const q = (p - 0.2) / 0.64 * 6, i = Math.floor(q), f = q - i, e = smooth(f / 0.6), u = clamp((f - 0.62) / 0.38, 0, 1); m.visible = f < 0.62;
-        if (f < 0.62) carry(lerp(sx, S[0], e), lerp(sy, S[1], e), lerp(sz, S[2], e)); else L.position.set(lerp(S[0], sx, u) + HO[0], lerp(S[1], sy, u) + HO[1], lerp(S[2], sz, u) + HO[2]);
-        if (i !== P.sixI) { P.sixI = i; if (i > 0) { SFX.click(); P.kick = 0.25; P.cylT = (P.cylT || 0) + Math.PI / 3; } } }
-      else { m.visible = false; const e = smooth((p - 0.84) / 0.16); L.position.set(lerp(sx, hands.Lx, e), lerp(sy, hands.Ly, e), lerp(sz, hands.Lz, e)); if (!P.racked) { P.racked = true; SFX.click(); P.kick = 0.6; P.cylT = (P.cylT || 0) + Math.PI * 2; } }   // and a spin for luck
+    else if (r.style === 'six') { // the cylinder swings out, the six spent ones shoot out the back, a ring of six fresh potatoes is slammed in, and it flicks shut with a spin
+      const open = smooth(p / 0.12) * (1 - smooth((p - 0.86) / 0.08)), az = S[2] + 0.17; tilt = open; r.part.position.set(r.part0.x - 0.07 * open, r.part0.y, r.part0.z);
+      if (p > 0.13 && !P.seated) { P.seated = true; SFX.pop(); SFX.click(); P.kick = 0.55; camera.getWorldDirection(fwd); v1.set(S[0], S[1], S[2] + 0.02); vm.localToWorld(v1);
+        for (let q = 0; q < 6; q++) { const g = new T.Mesh(GEO.ball, huskMat); g.scale.set(0.016, 0.016, 0.024); g.position.copy(v1); scene.add(g); junk.push({ g, vx: -fwd.x * rand(2, 4) + rand(-1.2, 1.2), vy: rand(1.5, 3.5), vz: -fwd.z * rand(2, 4) + rand(-1.2, 1.2), life: 9, w: rand(8, 16), rest: false }); }
+        while (junk.length > 20) { scene.remove(junk[0].g); junk.shift(); } }
+      if (p < 0.3) { m.visible = false; const e = smooth(p / 0.26); L.position.set(lerp(hands.Lx, FX, e), lerp(hands.Ly, FY, e), lerp(hands.Lz, FZ, e)); }
+      else if (p < 0.62) { m.visible = true; const e = smooth((p - 0.3) / 0.32); carry(lerp(FX, S[0], e), lerp(FY, S[1], e), lerp(FZ, az, e)); m.rotation.set((1 - e) * 1.2, 0, (1 - e) * 0.8); }
+      else if (p < 0.72) { const e = (p - 0.62) / 0.1; carry(S[0], S[1], lerp(az, S[2], e * e)); m.rotation.set(0, 0, 0); if (e > 0.8 && P.sixI !== 1) { P.sixI = 1; SFX.click(); SFX.thump(); P.kick = 0.5; } }
+      else { m.visible = false; const e = smooth((p - 0.72) / 0.2); L.position.set(lerp(S[0] + HO[0], hands.Lx, e), lerp(S[1] + HO[1], hands.Ly, e), lerp(S[2] + HO[2], hands.Lz, e)); if (p > 0.88 && !P.racked) { P.racked = true; SFX.click(); P.kick = 0.6; P.cylT = (P.cylT || 0) + Math.PI * 2; } }
     } else {
       tilt = smooth(p / 0.12) * (1 - smooth((p - 0.88) / 0.12)); const F = r.from, ax = S[0] + F[0], ay = S[1] + F[1], az = S[2] + F[2];
       if (p < 0.3) { m.visible = false; const e = smooth(p / 0.26); L.position.set(lerp(hands.Lx, FX, e), lerp(hands.Ly, FY, e), lerp(hands.Lz, FZ, e)); }                                             // the hand drops away for a fresh one
@@ -3044,7 +3045,7 @@ function updatePlayer(dt) {
   }
   camera.updateMatrixWorld(true);
 }
-const junk = []; // empty bottles thrown away on reload
+const junk = [], huskMat = std(0x6a4a2a, 0.8, 0); // empty bottles, magazines and spent potato skins thrown away on reload
 function tossBottle() { // the empty bottle pops off the muzzle and clatters onto the floor
   const g = makeBottle(hands.kind, 1.55, true); camera.updateMatrixWorld(true); hands.bottle.getWorldPosition(g.position); hands.bottle.getWorldQuaternion(g.quaternion); scene.add(g);
   camera.getWorldDirection(fwd); const c = Math.cos(P.yaw), sn = Math.sin(P.yaw), side = rand(-1.2, 1.2);
@@ -3132,7 +3133,7 @@ function updateFire(dt) {
   if (!input.fire || P.cd > 0) return;
   if (W.kind !== 'melee') { if (P.reload > 0) return; if (P.ammo <= 0) { startReload(); return; } P.ammo--; }
   P.cd = W.cd || 1 / (W.rate * speedMult() * (W.spin ? 0.25 + 0.75 * (P.spin = Math.min(1, (P.spin || 0) + 0.05)) : 1)); P.kick = 1; if (W.id === 'sixer') P.cylT = (P.cylT || 0) + Math.PI / 3; if (W.stab) P.stabT = P.stabD = Math.min(0.36, P.cd * 0.96); P.side = -P.side; P.rk = Math.min(0.06, P.rk + (RECOIL[W.id] || 0));
-  camera.getWorldDirection(fwd); hitPow = W.pow ?? P.wsel / 10;
+  camera.getWorldDirection(fwd); hitPow = W.pow ?? P.wsel / 10; curW = W.id;
   const dmg = W.dmg * dmgMult();
   if (W.kind === 'melee') {
     const hits = coneDogs(W.range, W.arc).slice(0, W.multi);
@@ -3174,6 +3175,7 @@ function updateFire(dt) {
       const t = hits.length && !W.pierce ? hits[0].t : Math.min(reach, 60);
       v2.set(ox + dx * t, oy + dy * t, oz + dz * t);
       if (W.seek && hits.length) { const d0 = hits[0].d; v2.set(d0.x, d0.y + d0.off + d0.h * 0.6, d0.z); }   // the seed bends to its target
+      if (SLUG[W.id]) fireSlug(W.id, v1, v2); else
       if (k < 3) tracer(v1, v2, W.sauce || W.col, W.sauce ? 0.055 : 0.03, W.sauce ? 1.5 : 5);
       for (const h of hits) { const qx = ox + dx * h.t, qy = oy + dy * h.t, qz = oz + dz * h.t; if (!W.sauce) puff(qx, qy, qz, W.col, 3, 2, 0.25, 0.08); damageDog(h.d, dmg, qx, qy, qz); }
       if (W.chain && hits.length) fryChain(hits[0].d, dmg, W);
@@ -3211,7 +3213,7 @@ const globs = [];
 function fireGlob(o, dx, dy, dz, W, dmg) {
   if (globs.length >= GLOB_MAX) globs.shift();
   const q = GLOB[W.id], spd = q[0], ax = camera.position.x + dx * 30 - o.x, ay = camera.position.y + dy * 30 - o.y, az = camera.position.z + dz * 30 - o.z, l = Math.hypot(ax, ay, az);   // converge on the crosshair
-  globs.push({ x: o.x, y: o.y, z: o.z, vx: ax / l * spd, vy: ay / l * spd + 75 / spd, vz: az / l * spd, col: W.sauce, dmg, size: q[1], pierce: q[2], hit: [], life: 2.5, tr: 0, t: rand(6), pow: hitPow, frz: W.freeze });
+  globs.push({ x: o.x, y: o.y, z: o.z, vx: ax / l * spd, vy: ay / l * spd + 75 / spd, vz: az / l * spd, col: W.sauce, dmg, size: q[1], pierce: q[2], hit: [], life: 2.5, tr: 0, t: rand(6), pow: hitPow, frz: W.freeze, sh: W.id === 'ak' ? 1 : W.id === 'freezer' ? 2 : 0 });
 }
 function globSplash(g, floorHit, wallHit) {
   const sp = Math.hypot(g.vx, g.vz) || 1;
@@ -3250,7 +3252,7 @@ function updateGlobs(dt) {
   globMesh.count = globs.length;
   for (let i = 0; i < globs.length; i++) {
     const g = globs[i], w = Math.sin((g.t += dt * 30)) * 0.15;
-    dummy.position.set(g.x, g.y, g.z); v3.set(g.x + g.vx, g.y + g.vy, g.z + g.vz); dummy.lookAt(v3); dummy.scale.set(g.size * (1 - w), g.size * (1 + w), g.size * 3.2); dummy.updateMatrix();
+    dummy.position.set(g.x, g.y, g.z); v3.set(g.x + g.vx, g.y + g.vy, g.z + g.vz); dummy.lookAt(v3); if (g.sh === 1) dummy.scale.set(g.size * 0.9, g.size * 0.9, g.size * 1.5); else if (g.sh === 2) dummy.scale.set(g.size * 0.5, g.size * 0.5, g.size * 4.5); else dummy.scale.set(g.size * (1 - w), g.size * (1 + w), g.size * 3.2);   // a tater tot, a frozen fry, or a glob of sauce dummy.updateMatrix();
     globMesh.setMatrixAt(i, dummy.matrix); globMesh.setColorAt(i, tmpCol.set(g.col));
   }
   globMesh.instanceMatrix.needsUpdate = true; globMesh.instanceColor.needsUpdate = true;
@@ -4427,7 +4429,7 @@ const CARDS = {
   hot: ['Hot Potato', 'burst', '+7% chance a dead potato blows up'], cream: ['Sour Cream', 'shield', '+20 shield that soaks up hits and grows back'], tips: ['Tip Jar', 'coin', 'A fat tip from a happy customer, right now'],
 };
 const frenzyCap = () => 10 + 8 * U.ffrenzy, frenzyMult = () => 1 + Math.min(G.combo, frenzyCap()) * 0.04, frenzyDur = () => 3 + 0.8 * U.ffrenzy + 0.6 * CARD('long'), maxSh = () => 30 * U.fsour + 20 * CARD('cream');
-let mashDepth = 0;
+let mashDepth = 0, curW = null;
 function frySpawn(d) {
   const sp = G.special;
   if (sp === 'stampede') d.hp *= 0.65;
@@ -4470,6 +4472,16 @@ function fryChain(d0, dmg, W) { // the shot leaps on from the first potato to th
     if (!best) break; k *= W.chainK; cA.set(prev.x, prev.y + prev.off + prev.h * 0.6, prev.z); cB.set(best.x, best.y + best.off + best.h * 0.6, best.z); tracer(cA, cB, W.col, 0.05, 4); seen.push(best);
     damageDog(best, dmg * k, cB.x, cB.y, cB.z); prev = best;
   }
+}
+const SLUG = { sixer: [0.085, 0.07, 0.12, 0xc9a56b, 1], seeker: [0.035, 0.035, 0.08, 0x8dff5a, 0], gatling: [0.04, 0.04, 0.075, 0xd9962e, 0] }, slugs = [], slugPool = [], slugMats = {};
+function fireSlug(id, a, b) { // the thing the gun is loaded with, flying from the muzzle to where the shot landed
+  const q = SLUG[id], m = slugPool.pop() || new T.Mesh(GEO.ball, null), len = a.distanceTo(b) || 1;
+  m.material = slugMats[id] || (slugMats[id] = q[4] ? new T.MeshStandardMaterial({ color: q[3], map: skinTex, roughness: 0.75 }) : glow(q[3], 2.2)); m.scale.set(q[0], q[1], q[2]); m.position.copy(a); m.lookAt(b); m.visible = true; scene.add(m);
+  slugs.push({ m, dx: (b.x - a.x) / len, dy: (b.y - a.y) / len, dz: (b.z - a.z) / len, left: len, spin: q[4] });
+}
+function updateSlugs(dt) {
+  for (let i = slugs.length - 1; i >= 0; i--) { const g = slugs[i], st = Math.min(g.left, 95 * dt); g.m.position.x += g.dx * st; g.m.position.y += g.dy * st; g.m.position.z += g.dz * st; g.left -= st; if (g.spin) g.m.rotation.z += dt * 30;
+    if (g.left <= 0.01) { scene.remove(g.m); slugPool.push(g.m); slugs.splice(i, 1); } }
 }
 /* ---------- the Potato Conveyor: a belt down the middle of the floor that carries bodies to the fryer ---------- */
 const FB = { z1: PIT.z - PIT.r + 0.25, w: 2.6, len: [0, 6, 11, 16, 21, 26], cap: [0, 3, 6, 10, 16, 30], g: null, tex: null, n: 0 };
@@ -4571,7 +4583,7 @@ function updateFry(dt) {
   P.sh = P.sh || 0; P.shT = (P.shT || 0) - dt; const ms = maxSh(); if (P.shT <= 0 && P.sh < ms) P.sh = Math.min(ms, P.sh + ms * 0.25 * dt);
   if (G.cardT > 0 && G.inBreak && !G.cine) { G.cardT -= dt; if (G.cardT <= 0) offerCards(); }
   for (const d of dogs) if (d.golden && Math.random() < dt * 9) spark(d.x + rand(-0.4, 0.4) * d.sc, d.y + d.off + rand(0.2, 1.5) * d.sc, d.z + rand(-0.4, 0.4) * d.sc, 0, rand(0.5, 1.5), 0, 0xffe27a, 0.4, 0.07, 0);
-  updateBuds(dt); updateBossFx(dt);
+  updateBuds(dt); updateBossFx(dt); updateSlugs(dt); curW = null;
 }
 function fryHud() {
   const on = G.combo >= 2 && !G.cine; show($('frenzy'), on);
@@ -4771,7 +4783,7 @@ function fryBoss(d, dt) {
       if (Math.random() < 0.7) drop(d.x + rand(-1, 1), 0.2, d.z + rand(-1, 1), rand(-2, 2), rand(1, 3), rand(-2, 2), 0xd8d2c8, 0.5, 0.1, -1, 0);
       if (!d.gored && dist < d.r + 1.1 && P.y - d.y < d.h && P.y - d.y > -1) { d.gored = true; hurtPlayer(d.dmg * 1.6); P.vy = 9; P.ground = false; }
       let hit = Math.abs(d.x) > HX - d.r - 0.4 || Math.abs(d.z) > HZ - d.r - 0.4;
-      for (const [px, pz, pr] of PILLARS) if (Math.hypot(d.x - px, d.z - pz) < pr + d.r * 0.7) hit = true;
+      for (const [px, pz, pr] of PILLARS) if (pr >= 0.9 && Math.hypot(d.x - px, d.z - pz) < pr + d.r * 0.7) hit = true;   // only walls and the big pillars stop him; he shoulders past anything smaller
       const zx = d.x, zz = d.z; if (shieldUp()) zonePush(d, d.r); if (zx !== d.x || zz !== d.z) hit = true; pitPush(d, d.r);
       if (hit) { d.x -= d.cx * 0.8; d.z -= d.cz * 0.8; SFX.boom(); SFX.crunch(); puff(d.x + d.cx * d.r, d.y + d.h * 0.5, d.z + d.cz * d.r, 0xdfe6ee, 30, 10, 0.5, 0.2); go('stun', enr ? 2.3 : 3.1); if (!d.told2) { d.told2 = true; showMsg('HE IS DAZED: HIT HIM NOW', 2.4); } }
       else if (d.pt <= 0) go('idle', 0.6);
@@ -4782,7 +4794,11 @@ function fryBoss(d, dt) {
     } else if (d.ph === 'aim') {
       face(); g.rotation.x = 0.16; d.off = Math.abs(Math.sin(d.t * 14)) * 0.12;
       if (Math.random() < dt * 20) drop(d.x + ux * d.r, d.y + d.h * 0.45, d.z + uz * d.r, ux * 3 + rand(-1, 1), rand(0.5, 2), uz * 3 + rand(-1, 1), 0xf2f2ee, 0.5, 0.09, -1.5, 0);
-      if (d.pt <= 0) { d.cx = ux; d.cz = uz; d.gored = false; go('charge', 2.4); SFX.roar(); }
+      if (d.pt <= 0) { let blk = false; for (const [px, pz, pr] of PILLARS) { if (pr < 0.9) continue; const t = (px - d.x) * ux + (pz - d.z) * uz; if (t > 0 && t < dist && Math.hypot(d.x + ux * t - px, d.z + uz * t - pz) < pr + d.r * 0.8) blk = true; }
+        if (blk && (d.dodge = (d.dodge || 0) + 1) < 4) { d.sd = d.sd || (Math.random() < 0.5 ? 1 : -1); go('side', 0.9); }   // a pillar is in the way: step round it first
+        else { d.dodge = 0; d.cx = ux; d.cz = uz; d.gored = false; go('charge', 2.4); SFX.roar(); } }
+    } else if (d.ph === 'side') {
+      face(); d.x += -uz * d.sd * 9 * dt; d.z += ux * d.sd * 9 * dt; d.off = Math.abs(Math.sin(d.t * 12)) * 0.2; if (d.pt <= 0) go('aim', 0.5);
     } else {
       face(); touch(d.r + 1, d.dmg);
       if (d.pt <= 0) { if (P.y > d.y + 3) { v1.set(d.x, d.y + d.h * 0.9, d.z); for (const o of [-0.4, -0.2, 0, 0.2, 0.4]) shoot(v1, 0xffc21a, d.dmg * 0.5, 15, o, 0.42); SFX.throw_(); go('idle', 1.6); } else go('aim', enr ? 0.7 : 1.1); }
@@ -4825,6 +4841,13 @@ function fryBoss(d, dt) {
       d.t3 -= dt; if (d.t3 <= 0 && dogs.length < 30) { d.t3 = enr ? 8 : 12; SFX.pop(); for (let n = 0; n < (enr ? 3 : 2); n++) spawnDog('hot', { at: { x: d.x, z: d.z, y: 0 } }); }                      // drops live rounds
       if (d.pt <= 0) { go('ground', 6); SFX.zap(); if (!d.told2) { d.told2 = true; showMsg('HIS THRONE IS OVERHEATING: GET HIM WHILE HE IS DOWN', 3); } }
     }
+  }
+  if (d.y < 1 && d.arm !== 0 && !(k === 'hank' && d.ph === 'jump') && !(k === 'lord' && d.ph !== 'ground')) { // on the floor: slide round pillars, crates, cover and machines
+    for (const [px, pz, pr] of PILLARS) { const ax = d.x - px, az = d.z - pz, a = Math.hypot(ax, az), min = pr + d.r * 0.6; if (a < min && a > 0.001) { d.x = px + ax / a * min; d.z = pz + az / a * min; } }
+    for (const sf of SURF) { if (!sf.solid || !live(sf) || sf.h <= d.y + 0.6) continue; const m = d.r * 0.5; if (!inSurf(sf, d.x, d.z, m)) continue;
+      const l = d.x - (sf.x0 - m), r = (sf.x1 + m) - d.x, n = d.z - (sf.z0 - m), f = (sf.z1 + m) - d.z, q = Math.min(l, r, n, f);
+      if (q === l) d.x = sf.x0 - m; else if (q === r) d.x = sf.x1 + m; else if (q === n) d.z = sf.z0 - m; else d.z = sf.z1 + m;
+      if (q === l || q === r) d.z += (dz >= 0 ? 1 : -1) * 4 * dt; else d.x += (dx >= 0 ? 1 : -1) * 4 * dt; }
   }
   d.x = clamp(d.x, -HX + d.r + 0.2, HX - d.r - 0.2); d.z = clamp(d.z, -HZ + d.r + 0.2, HZ - d.r - 0.2);
 }
