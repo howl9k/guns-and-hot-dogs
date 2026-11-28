@@ -318,7 +318,7 @@ const matDown = fsMat({ tex: { value: null }, px: { value: new T.Vector2() }, th
   void main(){
     vec3 c = (texture2D(tex, vUv + px * vec2(-1., -1.)).rgb + texture2D(tex, vUv + px * vec2(1., -1.)).rgb
             + texture2D(tex, vUv + px * vec2(-1., 1.)).rgb + texture2D(tex, vUv + px * vec2(1., 1.)).rgb) * .25;
-    c = min(c, vec3(14.));
+    c = clamp(c, vec3(0.), vec3(14.)); if (!(c.r + c.g + c.b < 1e6)) c = vec3(0.);   // never let a bad pixel spread into the glow
     if (thresh > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(thresh, thresh + .7, l); }
     gl_FragColor = vec4(c, 1.);
   }`);
@@ -339,7 +339,7 @@ const matFinal = fsMat({ tex: { value: null }, bloom: { value: null }, strength:
     vec3 c = vec3(texture2D(tex, vUv + ca).r, texture2D(tex, vUv).g, texture2D(tex, vUv - ca).b) + texture2D(bloom, vUv).rgb * strength;
     c *= tint * exposure * (1. - r2 * .8);
     c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
-    c = pow(c, vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .22);
+    c = pow(max(c, vec3(0.)), vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .22);
     float n = fract(sin(dot(vUv * 913.7 + time, vec2(12.9898, 78.233))) * 43758.5453); c += (n - .5) * .03;
     gl_FragColor = vec4(c, 1.);
   }`);
@@ -469,7 +469,7 @@ function holoMat(color, mode, k = 2, op = 1) {
     fragmentShader: `uniform float t, k, op; uniform int mode; uniform vec3 col; varying vec2 vUv; varying vec3 vW;
       void main(){
         float a;
-        if (mode == 0) { a = pow(1. - vUv.y, 2.2) * (.5 + .5 * sin(vUv.y * 70. - t * 5.)) * (.75 + .25 * sin(vUv.x * 150. + t * 1.5)); }
+        if (mode == 0) { float h0 = clamp(1. - vUv.y, 0., 1.); a = h0 * h0 * (.5 + .5 * sin(vUv.y * 70. - t * 5.)) * (.75 + .25 * sin(vUv.x * 150. + t * 1.5)); }
         else if (mode == 1) { float r = distance(vUv, vec2(.5)) * 2.; a = smoothstep(1., .9, r) * smoothstep(.08, .7, r) * (.15 + .85 * pow(.5 + .5 * sin(r * 24. + t * 5.), 3.)); }
         else if (mode == 2) { a = (.45 + .55 * step(.5, fract(vUv.x * 18. + t * .35))) * smoothstep(0., .25, vUv.y) * smoothstep(1., .75, vUv.y); }
         else { // energy shield: hex-ish lattice with a sweeping scan line
@@ -901,10 +901,10 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
   const W = mainWorld, metal = std(0x141c2b, 0.3, 0.9), pipeM = std(0x2a3446, 0.22, 0.95);
   const shaftMat = new T.ShaderMaterial({ uniforms: { t: TIME }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform float t; varying vec2 vUv; void main(){ float a = pow(vUv.y, 1.6) * (.085 + .015 * sin(vUv.x * 40. + t * .6)); gl_FragColor = vec4(vec3(.55, .78, 1.) * 1.4, a); }' });
+    fragmentShader: 'uniform float t; varying vec2 vUv; void main(){ float h = clamp(vUv.y, 0., 1.); float a = h * sqrt(h) * smoothstep(0., .12, h) * (.085 + .015 * sin(vUv.x * 40. + t * .6)); gl_FragColor = vec4(vec3(.55, .78, 1.) * 1.4, a); }' });
   for (const b of anim.bars) { // soft shafts of light under every working ceiling lamp
     if (Math.abs(b.m.position.x) > HX) continue;
-    const c = new T.Mesh(new T.CylinderGeometry(0.5, 3.4, WALL_H - 0.5, 14, 1, true), shaftMat); c.scale.z = 2.3; c.position.set(b.m.position.x, (WALL_H - 0.5) / 2 + 0.25, b.m.position.z); c.renderOrder = 6; W.add(c); b.cone = c;
+    const c = new T.Mesh(new T.CylinderGeometry(0.5, 3.4, WALL_H - 2.5, 14, 1, true), shaftMat); c.scale.z = 2.3; c.position.set(b.m.position.x, (WALL_H - 2.5) / 2 + 2.25, b.m.position.z); c.renderOrder = 6; W.add(c); b.cone = c;   // (the shaft stops well above the floor)
     const pl = new T.Mesh(new T.PlaneGeometry(9, 17), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.015, blending: T.AdditiveBlending, depthWrite: false, color: 0x9fc4ff, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(b.m.position.x, 0.02, b.m.position.z); pl.renderOrder = 4; W.add(pl); b.pool = pl;   // the pool of light it throws on the floor
   }
   const mistTex = canvasTex(256, 256, (g, w) => { for (let i = 0; i < 46; i++) { const x = rand(w), y = rand(w), r = rand(30, 90), gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,' + rand(0.1, 0.3) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) g.fillRect(x - r + ox, y - r + oy, 2 * r, 2 * r); } });
@@ -2847,7 +2847,7 @@ function startWearCine() {
   else { box(3.6, 0.3, 3.2, std(0x121a2a, 0.4, 0.8), 0, 0, 0, g); const p = mesh(GEO.cylLo, std(0x2a3446, 0.22, 0.95), 0.6, -0.32, 0, 0.26, 4.4, 0.26, g); p.rotation.z = Math.PI / 2; box(1.2, 0.5, 1.2, std(0x1a2436, 0.3, 0.9), -1, -0.3, 0.6, g); }   // a ceiling panel and a length of pipe
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, WALL_H - 0.35, z); mainWorld.add(g);
   G.cine = { kind: 'wear', t: 0, g, vy: 0, lamp: !!lamp, hit: false, ht: 0, ang: rand(6.28) };
-  document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = lamp ? 'A LIGHT IS COMING DOWN' : 'THE CEILING IS GIVING WAY'; P.sucker = false; syncSucker(); refreshBreak();
+  document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; P.sucker = false; syncSucker(); refreshBreak();
 }
 CINES.wear = (c, dt) => {
   c.t += dt; const g = c.g, p = g.position; vm.visible = false; suckVM.visible = false;
@@ -3082,7 +3082,7 @@ document.addEventListener('visibilitychange', () => {
 /* ======================= MAIN LOOP ======================= */
 let last = performance.now(), lum = 1, shieldOp = 0;
 function syncCollapse() {
-  const on = collapsing(); document.body.classList.toggle('collapse', on);
+  const on = collapsing(); if (!on) clearCracks(); else if (!cracks.length) for (let k = 0; k < 12; k++) { addCrack(); cracks[cracks.length - 1].userData.k = 0.99; } document.body.classList.toggle('collapse', on);
   for (const b of anim.bars) b.m.material.color.set(on ? 0xff2a1a : 0xcfe6ff).multiplyScalar(Math.abs(b.m.position.x) > HX ? 1.6 : 3.2);
   sun.color.set(on ? 0xff8a78 : 0xdcebff);
 }
@@ -3090,18 +3090,36 @@ function startCollapse() {
   applyStage(); syncCollapse(); setSong('panic'); SFX.alarm(); SFX.quake(); G.quake = 2.5; G.quakeT = 9; rubble(26);
   const a = $('alert'); show(a, true); clearTimeout(startCollapse.t); startCollapse.t = setTimeout(() => show(a, false), 10000);
 }
+const cracks = [], crackTex = [0, 1, 2].map(() => canvasTex(512, 512, (g) => { // jagged cracks branching out from a point
+  const branch = (x, y, a, len, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < len; i++) { a += rand(-0.55, 0.55); x += Math.cos(a) * rand(10, 22); y += Math.sin(a) * rand(10, 22); g.lineTo(x, y); if (w > 1.6 && Math.random() < 0.3) { g.stroke(); branch(x, y, a + rand(-1.2, 1.2), Math.floor(len * 0.5), w * 0.55); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(150,170,200,.5)'; for (let k = 0; k < 6; k++) branch(256, 256, k * 1.05 + rand(-0.3, 0.3), 9, 10);     // a faint hot glow underneath
+  g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#000';
+  const seed = Math.random; for (let k = 0; k < 6; k++) branch(256, 256, k * 1.05 + rand(-0.3, 0.3), 10, 5);
+  g.fillStyle = '#000'; g.beginPath(); g.arc(256, 256, 14, 0, 7); g.fill();
+}));
+function addCrack(near) { // the floor splits open
+  if (cracks.length >= 46) { mainWorld.remove(cracks.shift()); }
+  const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: crackTex[Math.floor(rand(3))], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const x = near ? clamp(P.x + rand(-14, 14), -HX + 4, HX - 4) : rand(-HX + 4, HX - 4), z = near ? clamp(P.z + rand(-11, 11), -HZ + 4, 14) : rand(-HZ + 4, 14);
+  m.rotation.x = -Math.PI / 2; m.rotation.z = rand(6.28); m.position.set(x, 0.022 + cracks.length * 0.0004, z); m.userData = { k: 0, s: rand(5, 12) }; m.scale.set(0.5, 0.5, 1); mainWorld.add(m); cracks.push(m);
+  if (near) { SFX.thump(); for (let k = 0; k < 10; k++) drop(x + rand(-1.5, 1.5), 0.1, z + rand(-1.5, 1.5), rand(-2, 2), rand(1, 4), rand(-2, 2), 0x55606e, 0.8, rand(0.04, 0.09), 9, 0); }
+}
+function clearCracks() { for (const c of cracks) mainWorld.remove(c); cracks.length = 0; }
 function rubble(n) { // bits of ceiling coming down
   for (let k = 0; k < n; k++) {
     if (chunks.length >= CHUNK_MAX) chunks.shift();
     const x = clamp(P.x + rand(-26, 26), -HX + 1, HX - 1), z = clamp(P.z + rand(-18, 18), -HZ + 1, HZ - 1), g = rand(0.12, 0.3);
-    chunks.push({ x, y: WALL_H - 0.6, z, vx: rand(-1, 1), vy: rand(-3, 0), vz: rand(-1, 1), s: rand(0.05, 0.16), rx: rand(6), rz: rand(6), w: rand(-10, 10), life: rand(7, 12), col: new T.Color(g, g * 1.05, g * 1.2), rest: false, dry: true });
+    chunks.push({ x, y: WALL_H - 0.6, z, vx: rand(-1, 1), vy: rand(-3, 0), vz: rand(-1, 1), s: Math.random() < 0.2 ? rand(0.2, 0.42) : rand(0.06, 0.2), rx: rand(6), rz: rand(6), w: rand(-10, 10), life: rand(9, 15), col: new T.Color(g, g * 1.05, g * 1.2), rest: false, dry: true });
     drop(x, WALL_H - 0.7, z, rand(-0.6, 0.6), -1, rand(-0.6, 0.6), 0x55606e, 1.6, 0.035, 5, 0);
   }
 }
 function updateCollapse(dt) {
-  if ((G.quakeT = (G.quakeT ?? 6) - dt) <= 0) { G.quakeT = rand(8, 16); G.quake = rand(1.2, 2); SFX.quake(); rubble(16); }   // a tremor every so often
+  if ((G.quakeT = (G.quakeT ?? 6) - dt) <= 0) { G.quakeT = rand(8, 16); G.quake = rand(1.2, 2); SFX.quake(); rubble(34); for (let k = 0; k < 3; k++) addCrack(true); }   // a tremor every so often
   G.quake = Math.max(0, (G.quake || 0) - dt);
-  if (Math.random() < dt * 1.6) rubble(1);
+  if (Math.random() < dt * 5) rubble(1);
+  if (Math.random() < dt * 0.22) addCrack();
+  for (const c of cracks) if (c.userData.k < 1) { c.userData.k = Math.min(1, c.userData.k + dt * 1.6); const q = c.userData.s * (0.15 + 0.85 * c.userData.k); c.scale.set(q, q, 1); }
   const a = 0.005 + 0.045 * Math.min(1, G.quake);
   camera.position.x += rand(-a, a); camera.position.y += rand(-a, a); camera.rotation.z = rand(-a, a) * 0.3; camera.updateMatrixWorld(true);
 }
