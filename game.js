@@ -2405,7 +2405,7 @@ function updateDogs(dt) {
       if (d.y <= gy && d.vy <= 0) {
         d.y = gy; d.state = 'walk'; d.hop = 0; d.spin = false; g.rotation.x = 0;
         if (d.boss) { SFX.roar(); puff(d.x, d.y + 0.3, d.z, CYAN, 20, 6, 0.5, 0.2); }
-        if (def.mini) { SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.4, d.z, 0xffb347, 34, 10, 0.6, 0.25); shockwave(d.x, d.y, d.z, 9, 0); showMsg('MINI BOSS: ' + d.name, 2.6); }   // it lands with a crash
+        if (def.mini) { SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.4, d.z, 0xffb347, 34, 10, 0.6, 0.25); showMsg('MINI BOSS: ' + d.name, 2.6); }   // it lands with a crash
       }
     } else if (def.fb) fryBoss(d, dt);
     else {
@@ -3350,7 +3350,7 @@ function buildWave() {
   if (FRY) count = Math.round(count * (G.special === 'stampede' ? 1.6 : G.special === 'big' ? 0.55 : 1));
   const fb = FRY ? fbossAt(n) : null; G.bossWave = FRY ? !!fb : (G.isFinal || n % BOSS_EVERY === 0 || n === 25);
   if (G.isFinal) { q.push('FINAL'); count = 0; }
-  else if (G.bossWave) { q.push(fb ? 'FBOSS' : 'BOSS'); count = Math.round(count * (fb && fb.mini ? 0.5 : 1 / 3)); }
+  else if (G.bossWave) { q.push(fb ? 'FBOSS' : 'BOSS'); count = Math.round(count * (fb && fb.mini ? 0.35 : 1 / 3)); }
   const w = {}; let tot = 0;
   for (const k in DOGS) { const d = DOGS[k]; if (n >= d.from) { w[k] = typeof d.w === 'function' ? d.w(n) : d.w; tot += w[k]; } }
   for (let i = 0; i < count; i++) { let r = Math.random() * tot; for (const k in w) { r -= w[k]; if (r <= 0) { q.push(k); break; } } }
@@ -4659,9 +4659,9 @@ CINES.quake = (c, dt) => {
 /* ======================= FRY FACTORY BOSSES: five fights with nothing in common ======================= */
 const MASHLING = { color: 0xf2ead8, hp: 0.9, speed: 4.6, dmg: 6, val: 1.2, scale: 0.75, split: true }, MASHBIT = { color: 0xf2ead8, hp: 0.35, speed: 5.6, dmg: 4, val: 0.6, scale: 0.45 };
 const FBOSSES = [
-  { name: 'POGO PETE', mini: true, song: 'fmini', def: { fb: 'hank', mini: true, color: 0xb5503c, hp: 40, speed: 3, dmg: 12, val: 2, scale: 2.6, lift: 0.4 } },            // wave 5: leaps on you and sends shockwaves across the floor
+  { name: 'POGO PETE', mini: true, song: 'fmini', def: { fb: 'hank', mini: true, color: 0xb5503c, hp: 26, speed: 3, dmg: 8, val: 2, scale: 2.6, lift: 0.4 } },            // wave 5: leaps on you and sends shockwaves across the floor
   { name: 'BARON VON BAKED', song: 'fboss', def: { fb: 'baron', color: 0xc9ced4, hp: 170, speed: 3, dmg: 16, val: 2.5, scale: 3.6 } },                                   // wave 10: foil armour and a bull charge; only hurts when he has hit a wall
-  { name: 'MOTHER MASH', mini: true, song: 'fmini', def: { fb: 'mash', mini: true, color: 0xf2ead8, hp: 60, speed: 3, dmg: 12, val: 2.2, scale: 3.3 } },                 // wave 15: a slow blob that sheds mashlings, which split again
+  { name: 'MOTHER MASH', mini: true, song: 'fmini', def: { fb: 'mash', mini: true, color: 0xf2ead8, hp: 34, speed: 3, dmg: 8, val: 2.2, scale: 3.3 } },                 // wave 15: a slow blob that sheds mashlings, which split again
   { name: 'OLD ROOTY', song: 'fboss', def: { fb: 'root', color: 0x6b4a2a, hp: 320, speed: 3, dmg: 16, val: 3, scale: 3.8 } },                                            // wave 20: tunnels under the floor, bursts up beneath you, sprays fries
   { name: 'KING EDWARD THE FRIED', song: 'fking', def: { fb: 'lord', color: 0x6a3a8a, hp: 450, speed: 3, dmg: 16, val: 4, scale: 4.2, lift: 0.15 } },                    // wave 25: flies on a hover throne, rains oil, calls down heat lamps
 ];
@@ -4733,22 +4733,22 @@ function fryBoss(d, dt) {
   const g = d.g, sc = d.sc, k = d.def.fb, dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist, enr = d.hp < d.maxHp * 0.5;
   d.flinch = Math.max(0, d.flinch - dt * 5); d.off = 0; d.arm = 1; g.visible = true; g.rotation.x = -d.flinch * 0.12; g.rotation.z = 0; g.scale.setScalar(sc);
   if (d.pt === undefined) { d.ph = 'idle'; d.pt = k === 'lord' ? 12 : k === 'root' ? 3 : 1.2; d.t1 = 1; d.t2 = 3; d.t3 = 7; }
-  if (enr && !d.mad) { d.mad = true; showMsg(d.name + ' IS FURIOUS', 2.2); SFX.roar(); }
+  if (enr && !d.mad && !d.def.mini) { d.mad = true; showMsg(d.name + ' IS FURIOUS', 2.2); SFX.roar(); }
   d.pt -= dt;
   const face = () => { g.rotation.y = Math.atan2(dx, dz); }, go = (ph, t) => { d.ph = ph; d.pt = t; };
   const touch = (r, dmg) => { if (dist < r && Math.abs(P.y - d.y) < d.h + 0.5) { d.atk -= dt; if (d.atk <= 0) { d.atk = 0.9; hurtPlayer(dmg); } } };
   const keepOut = () => { if (shieldUp()) zonePush(d, d.r); pitPush(d, d.r); };
-  if (k === 'hank') { // ---- POGO PETE: crouch, leap at you in a somersault, land in a shockwave you have to jump
+  if (k === 'hank') { // ---- POGO PETE (mini boss, kept simple): he winds up for a long time, jumps to where you were standing, then sits still to get his breath back
     if (d.ph === 'jump') {
-      const t = clamp(1 - d.pt / d.jd, 0, 1); d.x = lerp(d.j[0], d.j[2], t); d.z = lerp(d.j[1], d.j[3], t); d.y = lerp(d.j[4], d.j[5], t) + Math.sin(Math.PI * t) * 9; g.rotation.x = t * Math.PI * 2; g.scale.set(sc * 0.9, sc * 1.15, sc * 0.9);
-      if (d.pt <= 0) { d.y = d.j[5]; g.rotation.x = 0; SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.3, d.z, 0xffb347, 26, 9, 0.5, 0.22); shockwave(d.x, d.y, d.z, 22, d.dmg);
-        if (Math.hypot(P.x - d.x, P.z - d.z) < d.r + 1 && Math.abs(P.y - d.y) < 2) hurtPlayer(d.dmg * 1.3);
-        d.n = (d.n || 0) + 1; if (enr && d.n % 2) go('crouch', 0.3); else go('idle', enr ? 0.9 : 1.5); }
+      const t = clamp(1 - d.pt / d.jd, 0, 1); d.x = lerp(d.j[0], d.j[2], t); d.z = lerp(d.j[1], d.j[3], t); d.y = lerp(d.j[4], d.j[5], t) + Math.sin(Math.PI * t) * 7; g.rotation.x = t * Math.PI * 2; g.scale.set(sc * 0.9, sc * 1.15, sc * 0.9);
+      if (d.pt <= 0) { d.y = d.j[5]; g.rotation.x = 0; SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.3, d.z, 0xffb347, 22, 8, 0.5, 0.22);
+        if (Math.hypot(P.x - d.x, P.z - d.z) < d.r + 0.8 && Math.abs(P.y - d.y) < 2) hurtPlayer(d.dmg);   // only if he lands right on you
+        go('idle', 3.2); }
     } else if (d.ph === 'crouch') {
       face(); const q = 0.72 + 0.05 * Math.sin(d.t * 40); g.scale.set(sc * 1.18, sc * q, sc * 1.18);
       if (d.pt <= 0) { const tg = { x: clamp(P.x, -HX + 3, HX - 3), z: clamp(P.z, -HZ + 3, HZ - 3) }; if (P.y < BAL_H - 1) { if (shieldUp()) zonePush(tg, d.r); pitPush(tg, d.r); }
-        d.j = [d.x, d.z, tg.x, tg.z, d.y, groundAt(tg.x, tg.z, P.y + 0.6)]; d.jd = d.pt = 1.05; d.ph = 'jump'; SFX.jump(); tone('sine', 180, 620, 0.35, 0.12); }
-    } else { face(); d.off = Math.abs(Math.sin(d.t * 5)) * 0.3; touch(d.r + 1, d.dmg); if (d.pt <= 0) go('crouch', enr ? 0.4 : 0.7); }
+        d.j = [d.x, d.z, tg.x, tg.z, d.y, groundAt(tg.x, tg.z, P.y + 0.6)]; d.jd = d.pt = 1.3; d.ph = 'jump'; SFX.jump(); tone('sine', 180, 620, 0.35, 0.12); }
+    } else { face(); d.off = Math.abs(Math.sin(d.t * 4)) * 0.2; if (d.pt <= 0) go('crouch', 1.2); }
   } else if (k === 'baron') { // ---- BARON VON BAKED: the foil turns most damage; he charges in a straight line and is dazed (and soft) when he hits something
     d.arm = 0.3;
     if (d.ph === 'charge') {
@@ -4772,13 +4772,12 @@ function fryBoss(d, dt) {
       face(); touch(d.r + 1, d.dmg);
       if (d.pt <= 0) { if (P.y > d.y + 3) { v1.set(d.x, d.y + d.h * 0.9, d.z); for (const o of [-0.4, -0.2, 0, 0.2, 0.4]) shoot(v1, 0xffc21a, d.dmg * 0.5, 15, o, 0.42); SFX.throw_(); go('idle', 1.6); } else go('aim', enr ? 0.7 : 1.1); }
     }
-  } else if (k === 'mash') { // ---- MOTHER MASH: slow and soft, but every chunk you knock off her gets up and comes for you
-    face(); const q = Math.sin(d.t * 3.2) * 0.07;
-    if (d.ph === 'rear') { g.scale.set(sc * 0.85, sc * 1.3, sc * 0.85); if (d.pt <= 0) { shockwave(d.x, d.y, d.z, 12, d.dmg * 0.8); SFX.splat(); SFX.boom(); puff(d.x, d.y + 0.4, d.z, 0xf2ead8, 26, 8, 0.5, 0.24); go('idle', enr ? 4 : 6.5); } }
-    else { g.scale.set(sc * (1 + q), sc * (1 - q), sc * (1 + q)); const sp = (enr ? 3.4 : 2.5) * dt; if (dist > d.r + 0.6) { d.x += ux * sp; d.z += uz * sp; } keepOut(); touch(d.r + 0.9, d.dmg); if (d.pt <= 0 && dist < 13) go('rear', 0.8); }
+  } else if (k === 'mash') { // ---- MOTHER MASH (mini boss, kept simple): she just oozes slowly after you, and drops a couple of little ones along the way
+    face(); const q = Math.sin(d.t * 3.2) * 0.07; g.scale.set(sc * (1 + q), sc * (1 - q), sc * (1 + q));
+    if (dist > d.r + 0.6) { d.x += ux * 2 * dt; d.z += uz * 2 * dt; } keepOut(); touch(d.r + 0.7, d.dmg);
     if (Math.random() < dt * 6) drop(d.x + rand(-1, 1) * d.r, d.y + rand(0.3, 1) * d.h, d.z + rand(-1, 1) * d.r, rand(-0.5, 0.5), 0, rand(-0.5, 0.5), 0xf2ead8, 0.9, rand(0.06, 0.1), 12, 0);
-    d.shed = d.shed ?? 0.89;
-    if (d.hp / d.maxHp < d.shed && dogs.length < 45) { d.shed -= 0.11; SFX.pop(); puff(d.x, d.y + d.h * 0.5, d.z, 0xf2ead8, 20, 7, 0.5, 0.22); for (let n = 0; n < (enr ? 3 : 2); n++) spawnDog(null, { at: { x: d.x, z: d.z, y: d.y }, def: MASHLING }); }
+    d.shed = d.shed ?? 0.66;
+    if (d.hp / d.maxHp < d.shed && dogs.length < 45) { d.shed -= 0.33; SFX.pop(); puff(d.x, d.y + d.h * 0.5, d.z, 0xf2ead8, 20, 7, 0.5, 0.22); for (let n = 0; n < 2; n++) spawnDog(null, { at: { x: d.x, z: d.z, y: d.y }, def: MASHBIT }); }
   } else if (k === 'root') { // ---- OLD ROOTY: goes under the floor where nothing can touch him, hunts you, and bursts up beneath your feet
     if (d.ph === 'dig') { const t = clamp(1 - d.pt / 0.8, 0, 1); d.off = -d.h * 1.1 * t; g.rotation.y += dt * 10; for (let n = 0; n < 2; n++) drop(d.x + rand(-1.5, 1.5), 0.1, d.z + rand(-1.5, 1.5), rand(-3, 3), rand(3, 7), rand(-3, 3), 0x5a3f22, 0.6, rand(0.07, 0.13), 14, 0); if (d.pt <= 0) go('under', enr ? 2.2 : 3); }
     else if (d.ph === 'under' || d.ph === 'warn') {
