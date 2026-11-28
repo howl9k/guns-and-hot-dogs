@@ -1853,6 +1853,10 @@ const squiggleGeo = (() => { const pts = []; for (let i = 0; i <= 12; i++) pts.p
 let ELITE_GEO = null;
 const ELITE_NAMES = ['CHUNK', 'THE BRAT', 'KNACK', 'FAT LINK', 'BOLOGNA BILL', 'SIR LOIN', 'BIG WIENER'];
 const barBg = new T.PlaneGeometry(1.36, 0.17), barFill = new T.PlaneGeometry(1.28, 0.1).translate(0.64, 0, 0);
+function nameTag(d) { // its name, floating just over the little health bar
+  const m = new T.Mesh(new T.PlaneGeometry(1.5, 0.3), new T.MeshBasicMaterial({ map: canvasTex(512, 100, (g, w, h) => { g.font = '900 62px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = '#000'; g.strokeText(d.name, w / 2, h / 2, w * 0.96); g.fillStyle = '#fff'; g.fillText(d.name, w / 2, h / 2, w * 0.96); }), transparent: true, depthWrite: false, fog: false }));
+  m.position.y = 0.26; d.bar.add(m);
+}
 function addBar(d) { // a small health bar floating above it
   const g = new T.Group(); g.add(new T.Mesh(barBg, new T.MeshBasicMaterial({ color: 0x05080d, transparent: true, opacity: 0.8, fog: false, depthWrite: false })), new T.Mesh(barFill, glow(0xff2d5e, 1.6)));
   g.children[1].position.set(-0.64, 0, 0.002); g.scale.setScalar(1.5); g.renderOrder = 8; scene.add(g); d.bar = g;
@@ -2061,7 +2065,7 @@ function rayCorpse(ox, oy, oz, dx, dy, dz, range) {
 }
 function damageDog(d, amt, hx, hy, hz) {
   if (d.hp <= 0 || d.state === 'dying') return;
-  if (FRY) { if (d.def.fb && d.arm === 0) return; amt = fryHit(d, amt); }
+  if (FRY) { if (d.def.fb && d.arm === 0) return; if (d.def.mini) { if (G.time - (d.hitT || -9) < 0.12) return; d.hitT = G.time; amt = d.maxHp / 16 + 0.001; } else amt = fryHit(d, amt); }   // a mini boss goes down in 16 hits
   const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   if (hx === undefined) { hx = d.x - ux * d.r; hz = d.z - uz * d.r; hy = d.y + d.off + rand(0.4, 1.3) * d.sc; }
   d.hp -= amt; d.flash = 0.07; d.mat.emissive.setRGB(1.2, 1.2, 1.2); dent(d, hx, hy, hz); knockItems(d, hx, hy, hz, ux, uz);
@@ -3359,7 +3363,7 @@ function buildWave() {
 }
 function spawnNext() {
   const t = G.spawnQ.shift();
-  if (t === 'FBOSS') { const b = fbossAt(G.wave); spawnDog(null, { kind: 'mini', tier: 1, name: b.name, def: b.def, tubeIn: !!b.mini }); return; }
+  if (t === 'FBOSS') { const b = fbossAt(G.wave); spawnDog(null, { kind: 'mini', tier: 1, name: b.name, def: b.def, tubeIn: !!b.mini }); if (b.mini) { const d = dogs[dogs.length - 1]; addBar(d); nameTag(d); } return; }
   if (t === 'ELITE') {
     const d = spawnDog(null, { name: ELITE_NAMES[Math.floor(G.wave / 5) % ELITE_NAMES.length], def: { color: 0x8a2a18, hp: 16, speed: 3.5, dmg: 12, val: 3, scale: 2.1, elite: true } });
     addBar(d); showMsg('MINI BOSS: ' + d.name, 2.4); return;
@@ -3518,7 +3522,7 @@ function updateHud(dt) {
   setText($('ammoTxt'), P.sucker ? 'Sucker Gun' : W.mag ? W.name + ' · ' + (P.reload > 0 ? 'RELOADING' : P.ammo + '/' + W.mag) : W.name);
   const waiting = cans.length + SHRED.queue.length;
   setText($('cansTxt'), 'Tank ' + P.carry.length + '/' + VAC_CAP[U.vac] + (corpses.length ? ' · ' + corpses.length + ' down' : '') + (waiting ? ' · ' + waiting + ' cans' : ''));
-  const boss = dogs.find(d => d.boss);
+  const boss = dogs.find(d => d.boss && !d.def.mini);
   show($('bossWrap'), !!boss);
   if (boss) { setText($('bossName'), boss.name); $('bossFill').style.width = (100 * boss.hp / boss.maxHp) + '%'; }
   P.fullT -= dt;
@@ -4732,7 +4736,7 @@ function updateBossFx(dt) {
 function fryBoss(d, dt) {
   const g = d.g, sc = d.sc, k = d.def.fb, dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist, enr = d.hp < d.maxHp * 0.5;
   d.flinch = Math.max(0, d.flinch - dt * 5); d.off = 0; d.arm = 1; g.visible = true; g.rotation.x = -d.flinch * 0.12; g.rotation.z = 0; g.scale.setScalar(sc);
-  if (d.pt === undefined) { d.ph = 'idle'; d.pt = k === 'lord' ? 12 : k === 'root' ? 3 : 1.2; d.t1 = 1; d.t2 = 3; d.t3 = 7; }
+  if (d.pt === undefined) { d.ph = 'idle'; d.pt = k === 'lord' ? 12 : k === 'root' ? 3 : k === 'hank' ? 6 : 1.2; d.t1 = 1; d.t2 = 3; d.t3 = 7; }
   if (enr && !d.mad && !d.def.mini) { d.mad = true; showMsg(d.name + ' IS FURIOUS', 2.2); SFX.roar(); }
   d.pt -= dt;
   const face = () => { g.rotation.y = Math.atan2(dx, dz); }, go = (ph, t) => { d.ph = ph; d.pt = t; };
@@ -4743,12 +4747,12 @@ function fryBoss(d, dt) {
       const t = clamp(1 - d.pt / d.jd, 0, 1); d.x = lerp(d.j[0], d.j[2], t); d.z = lerp(d.j[1], d.j[3], t); d.y = lerp(d.j[4], d.j[5], t) + Math.sin(Math.PI * t) * 7; g.rotation.x = t * Math.PI * 2; g.scale.set(sc * 0.9, sc * 1.15, sc * 0.9);
       if (d.pt <= 0) { d.y = d.j[5]; g.rotation.x = 0; SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.3, d.z, 0xffb347, 22, 8, 0.5, 0.22);
         if (Math.hypot(P.x - d.x, P.z - d.z) < d.r + 0.8 && Math.abs(P.y - d.y) < 2) hurtPlayer(d.dmg);   // only if he lands right on you
-        go('idle', 3.2); }
+        go('idle', 9); }
     } else if (d.ph === 'crouch') {
       face(); const q = 0.72 + 0.05 * Math.sin(d.t * 40); g.scale.set(sc * 1.18, sc * q, sc * 1.18);
       if (d.pt <= 0) { const tg = { x: clamp(P.x, -HX + 3, HX - 3), z: clamp(P.z, -HZ + 3, HZ - 3) }; if (P.y < BAL_H - 1) { if (shieldUp()) zonePush(tg, d.r); pitPush(tg, d.r); }
         d.j = [d.x, d.z, tg.x, tg.z, d.y, groundAt(tg.x, tg.z, P.y + 0.6)]; d.jd = d.pt = 1.3; d.ph = 'jump'; SFX.jump(); tone('sine', 180, 620, 0.35, 0.12); }
-    } else { face(); d.off = Math.abs(Math.sin(d.t * 4)) * 0.2; if (d.pt <= 0) go('crouch', 1.2); }
+    } else { face(); d.off = Math.abs(Math.sin(d.t * 4)) * 0.2; if (d.pt <= 0) go('crouch', 1.5); }
   } else if (k === 'baron') { // ---- BARON VON BAKED: the foil turns most damage; he charges in a straight line and is dazed (and soft) when he hits something
     d.arm = 0.3;
     if (d.ph === 'charge') {
