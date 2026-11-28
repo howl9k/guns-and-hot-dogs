@@ -7,7 +7,7 @@ const params = new URLSearchParams(location.search);
 const MAP_KEY = 'gahdMap', lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const FRY = (params.get('map') || lsGet(MAP_KEY)) === 'fry';   // the second map: Casey's Fry Factory. Same building, white and orange, potatoes instead of hot dogs
 if (FRY) document.body.classList.add('fry');
-const FRY_WORDS = [[/HOT DOGS/g, 'POTATOES'], [/Hot dogs/g, 'Potatoes'], [/hot dogs/g, 'potatoes'], [/HOT DOG/g, 'POTATO'], [/Hot dog/g, 'Potato'], [/hot dog/g, 'potato'], [/HOT-DOGGED/g, 'MASHED'], [/WEINERS/g, 'POTATOES'], [/SHREDDER/g, 'FRYER'], [/shredder/g, 'fryer'], [/Shred /g, 'Fry '], [/canner/g, 'fry maker'], [/CANS/g, 'FRIES'], [/Cans/g, 'Fries'], [/cans/g, 'fries'], [/canned/g, 'fried'], [/FACILITY/g, 'FRY FACTORY']];
+const FRY_WORDS = [[/HOT DOGS/g, 'POTATOES'], [/Hot dogs/g, 'Potatoes'], [/hot dogs/g, 'potatoes'], [/HOT DOG/g, 'POTATO'], [/Hot dog/g, 'Potato'], [/hot dog/g, 'potato'], [/HOT-DOGGED/g, 'MASHED'], [/to punch them/g, 'to smash them'], [/to punch it/g, 'to smash it'], [/WEINERS/g, 'POTATOES'], [/SHREDDER/g, 'FRYER'], [/shredder/g, 'fryer'], [/Shred /g, 'Fry '], [/canner/g, 'fry maker'], [/CANS/g, 'FRIES'], [/Cans/g, 'Fries'], [/cans/g, 'fries'], [/canned/g, 'fried'], [/FACILITY/g, 'FRY FACTORY']];
 const LX = FRY ? s => { s = String(s); for (const [a, b] of FRY_WORDS) s = s.replace(a, b); return s; } : s => s;
 const DEBUG = params.has('debug');
 window.addEventListener('error', e => { if (DEBUG) $('err').textContent += e.message + ' @' + e.lineno + '\n'; });
@@ -217,7 +217,7 @@ function toggleMute() {
 /* ======================= GAME DATA ======================= */
 const WEAPONS = [
   { id: 'fists', name: 'Fists', kind: 'melee', dmg: 1, rate: 2.5, range: 2.6, arc: 0.5, multi: 1 },
-  { id: 'fork', name: 'Fork', kind: 'melee', dmg: 2.5, rate: 2.8, range: 3.2, arc: 0.6, multi: 1 },
+  { id: 'fork', name: 'Fork', kind: 'melee', stab: true, dmg: 2.5, rate: 2.8, range: 3.2, arc: 0.6, multi: 1 },
   { id: 'pan', name: 'Frying Pan', kind: 'melee', dmg: 4, rate: 2.2, range: 3.4, arc: 0.2, multi: 99 },
   { id: 'pistol', sauce: 0xb00a12, name: 'Ketchup Pistol', kind: 'gun', dmg: 7, rate: 4, range: 60, mag: 12, reload: 1.4, spread: 0.01, pellets: 1, sfx: 'pistol', col: 0xff3322 },
   { id: 'smg', sauce: 0xc8300a, name: 'Sriracha SMG', kind: 'gun', dmg: 4.5, rate: 11, range: 45, mag: 36, reload: 1.6, spread: 0.035, pellets: 1, sfx: 'mg', col: 0xff5a22 },
@@ -229,6 +229,18 @@ const WEAPONS = [
   { id: 'laser', name: 'Hot Sauce Laser', kind: 'beam', dmg: 6, rate: 22, range: 70, mag: 120, reload: 2.6, spread: 0, pellets: 1, pierce: 99, sfx: 'laser', col: 0xff7a1a },
   { id: 'katana', name: 'Katana', kind: 'melee', dmg: 12, rate: 1, cd: 1, range: 3.7, arc: 0.25, multi: 2, slice: true, pow: 0.85 },   // optional: bought off the side of the ketchup pistol
 ];
+if (FRY) WEAPONS.splice(0, 11, // the fry factory hands you a whole new kit
+  { id: 'masher', name: 'Smash Hammer', kind: 'melee', dmg: 4, rate: 1.7, range: 3.3, arc: 0.3, multi: 99, pow: 0.5 },
+  { id: 'peeler', name: 'Peeler', kind: 'melee', stab: true, dmg: 6, rate: 3, range: 3.3, arc: 0.6, multi: 1 },
+  { id: 'spade', name: 'Spud Shovel', kind: 'melee', dmg: 9, rate: 2.2, range: 3.7, arc: 0.2, multi: 99 },
+  { id: 'spudgun', sauce: 0xc9a56b, name: 'Potato Pistol', kind: 'gun', dmg: 14, rate: 4, range: 60, mag: 10, reload: 1.4, spread: 0.01, pellets: 1, sfx: 'pistol', col: 0xe8c98a },
+  { id: 'totsmg', sauce: 0xd9962e, name: 'Tater Tot SMG', kind: 'gun', dmg: 9, rate: 11, range: 45, mag: 40, reload: 1.6, spread: 0.035, pellets: 1, sfx: 'mg', col: 0xd9962e },
+  { id: 'hash', sauce: 0xe0b050, name: 'Hash Brown Blaster', kind: 'gun', dmg: 12, rate: 1.5, range: 30, mag: 6, reload: 2.0, spread: 0.07, pellets: 8, sfx: 'shotgun', col: 0xe0b050 },
+  { id: 'fryrifle', sauce: 0xf2c84a, name: 'French Fry Rifle', kind: 'gun', dmg: 90, rate: 1.3, range: 120, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 5, sfx: 'rifle', col: 0xf2c84a },
+  { id: 'oil', name: 'Hot Oil Sprayer', kind: 'flame', dmg: 8, rate: 12, range: 9, mag: 100, reload: 2.2 },
+  { id: 'baked', name: 'Baked Potato Launcher', kind: 'lob', dmg: 120, rate: 1.2, mag: 4, reload: 2.4, radius: 4.5 },
+  { id: 'chipgun', name: 'Chip Gatling', kind: 'gun', dmg: 22, rate: 12, range: 70, mag: 60, reload: 2.5, spread: 0.025, pellets: 1, sfx: 'mg', col: 0xffd27a },
+  { id: 'starch', name: 'Starch Laser', kind: 'beam', dmg: 12, rate: 22, range: 70, mag: 120, reload: 2.6, spread: 0, pellets: 1, pierce: 99, sfx: 'laser', col: 0xffb347 });
 const KATANA = WEAPONS.length - 1, KATANA_COST = 1500;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const nice = x => { if (x < 100) return Math.round(x); const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
@@ -273,6 +285,18 @@ const TYPES = {
   jumbo: { color: 0x7a3320, hp: 4.5, speed: 2.5, dmg: 10, val: 3.5, scale: 1.7 },
   cheese: { color: 0xf2a41e, hp: 2.8, speed: 3.9, dmg: 8, val: 3, scale: 1.2 },
 };
+if (FRY) BRANCHES[0].nodes = [ // the fry factory's own weapon tree
+  { name: 'Peeler', cost: 150, desc: 'A quick stab that sticks in. Longer reach.' },
+  { name: 'Spud Shovel', cost: 600, desc: 'Whacks every potato in front of you.' },
+  { name: 'Potato Pistol', cost: 2000, desc: 'Your first spud gun. Fires lumps of potato.' },
+  { name: 'Tater Tot SMG', cost: 5000, desc: 'Sprays hot tots, fast.' },
+  { name: 'Hash Brown Blaster', cost: 11000, desc: '8 chunks of hash brown per blast.' },
+  { name: 'French Fry Rifle', cost: 22000, desc: 'One fry goes straight through 5 potatoes.' },
+  { name: 'Hot Oil Sprayer', cost: 40000, desc: 'Deep fry them where they stand.' },
+  { name: 'Baked Potato Launcher', cost: 70000, desc: 'Foil-wrapped and explosive.' },
+  { name: 'Chip Gatling', cost: 130000, desc: 'Two hands. Crrrrrunch.' },
+  { name: 'Starch Laser', cost: 250000, desc: 'A beam that cooks through everything.' },
+];
 const BOSS_NAMES = ['BIG FRANK', 'BIGGER FRANK', 'FRANK THE TANK', 'SIR FRANKS-A-LOT'];
 const SAVE_KEY = 'gunsAndHotDogs1';
 
@@ -293,14 +317,14 @@ const hpBase = () => 3 * Math.pow(1.14, WV() - 1);
 
 function save() {
   if (G.noSave) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, U, wave: FRY ? G.dogWave || 1 : G.wave, fwave: FRY ? G.wave : G.fwave, money: G.money, won: G.won, fin: G.finalPending, kills: G.kills, sold: G.sold, ends: G.ends })); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, U: FRY ? Object.assign({}, U, { weapon: G.dogWeapon || 0, katana: G.dogKatana || 0 }) : U, fweapon: FRY ? U.weapon : G.fweapon, wave: FRY ? G.dogWave || 1 : G.wave, fwave: FRY ? G.wave : G.fwave, money: G.money, won: G.won, fin: G.finalPending, kills: G.kills, sold: G.sold, ends: G.ends })); } catch (e) {}
 }
 function readSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 function applySave(s) {
   if (!s) return;
   for (const k in U) if (typeof s.U?.[k] === 'number') U[k] = s.U[k];
   if (s.v !== 2) { U.weapon = [0, 1, 2, 3, 5, 7, 9][U.weapon] ?? U.weapon; U.moves = [0, 1, 3][U.moves] ?? U.moves; } // older saves had fewer guns and abilities
-  if (FRY) { G.dogWave = s.wave || 1; G.wave = s.fwave || 1; } else { G.wave = s.wave || 1; G.fwave = s.fwave; }   // each map keeps its own wave count; money and upgrades are shared
+  if (FRY) { G.dogWave = s.wave || 1; G.wave = s.fwave || 1; G.dogWeapon = U.weapon; G.dogKatana = U.katana; U.weapon = clamp(s.fweapon || 0, 0, 10); U.katana = 0; } else { G.fweapon = s.fweapon; G.wave = s.wave || 1; G.fwave = s.fwave; }   // each map keeps its own wave count; money and upgrades are shared
   G.money = s.money || 0; G.won = !!s.won; G.finalPending = !!s.fin; G.kills = s.kills || 0; G.sold = s.sold || 0; G.ends = s.ends || G.ends || {}; if (s.fin) U.free = 1;
 }
 
@@ -490,17 +514,20 @@ function themeObj(root) { // repaint everything under a group
   });
 }
 // raised surfaces: balconies, bridge, stairs, plus solid blocks (shredder and cover)
+const PILES = FRY ? [[-31, -21, 0.3], [31, -21, -0.3], [-31, 12.5, 2.6], [31, 12.5, -2.6], [-13, -23.4, 0], [14, -23.4, 0.2]] : [];   // stacks of crates and sacks on the fry factory floor
 let SURF = [
+  ...PILES.map(([x, z]) => ({ x0: x - 1.7, x1: x + 1.7, z0: z - 1.5, z1: z + 1.5, h: 1.2, solid: true })),
   { x0: -HX, x1: -34, z0: -HZ, z1: HZ, h: BAL_H }, { x0: 34, x1: HX, z0: -HZ, z1: HZ, h: BAL_H }, { x0: -34, x1: 34, z0: 16, z1: HZ, h: BAL_H },
   { x0: -34, x1: -12, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: -12, xh: -34 }, { x0: 12, x1: 34, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: 12, xh: 34 },
-  { x0: -3.9, x1: 3.9, z0: HOLE.z - 0.9, z1: HZ, h: 3, solid: true }, { x0: -3.8, x1: -2.6, z0: 10.8, z1: 12.2, h: 1.3, solid: true }, FRY ? { x0: -6, x1: -4, z0: 16.15, z1: 18.8, h: 2.4, solid: true } : { x0: -3.4, x1: -1.6, z0: 16.55, z1: 18.25, h: 2.6, solid: true },   // the pump beside the pit, and the canner behind the shield
+  { x0: -3.9, x1: 3.9, z0: HOLE.z - 0.9, z1: HZ, h: 3, solid: true }, { x0: -3.8, x1: -2.6, z0: 10.8, z1: 12.2, h: 1.3, solid: true }, ...(FRY ? [{ x0: -8.45, x1: -5.4, z0: 18.2, z1: 20.2, h: 2.4, solid: true }, { x0: -5.4, x1: -1.0, z0: 18.3, z1: 20.1, h: 1.0, solid: true }] : [{ x0: -3.4, x1: -1.6, z0: 16.55, z1: 18.25, h: 2.6, solid: true }]),   // the pump beside the pit, and the canner behind the shield
 ];
 const COVERS = [[-15, -5, 6, 1.2], [15, -5, 6, 1.2], [0, -9, 7, 1.2], [-27, 5, 1.2, 6], [27, 5, 1.2, 6], [-10, 6, 4, 1.2], [10, 6, 4, 1.2], [-24, -13, 1.2, 5], [24, -13, 1.2, 5]];
 for (const [x, z, w, d] of COVERS) SURF.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: COVER_H, solid: true, cover: true });
 const surfH = (s, x) => s.ramp ? s.h * clamp((x - s.xl) / (s.xh - s.xl), 0, 1) : s.h;
 const inSurf = (s, x, z, m = 0) => x >= s.x0 - m && x <= s.x1 + m && z >= s.z0 - m && z <= s.z1 + m;
 let coversOn = false;                                   // barricades only deploy once the hot dogs get guns
-const beltLv = () => FRY ? 1 : clamp(U.belt, 0, 6);   // the fry factory has its own fixed belt
+const FBELT = { x0: -5.4, x1: -1.0, z: 19.2, y: 1.0, spd: 1.5 };   // the fry factory's own belt: it runs across the zone and tips the fries off in front of the SELL chute
+const beltLv = () => FRY ? 0 : clamp(U.belt, 0, 6);   // the fry factory has its own fixed belt
 const live = s => (!s.cover || coversOn) && (!s.belt || beltLv() > 0);
 function pitPush(o, r) { // nobody walks into the grinder
   if (G.level !== 'main') return; const dx = o.x - PIT.x, dz = o.z - PIT.z, d = Math.hypot(dx, dz), m = PIT.r + r; if (d < m && d > 0.001) { o.x = PIT.x + dx / d * m; o.z = PIT.z + dz / d * m; }
@@ -778,9 +805,32 @@ const worldStart = scene.children.length;
     anim.outerShields.push(sh);
     for (let z = -HZ + 6.5; z < HZ; z += 6.5) { solid(box(0.5, WALL_H, 0.5, darkM, s * HX, WALL_H / 2, z)); box(0.56, 0.3, 0.56, neonC, s * HX, 3.2, z); }
   }
+  // the fry factory's closed-off wings: three enormous potatoes a side, sat on the floor, breathing, plugged into the building by hoses in their backs
+  const giantSpud = (s, x, z, sc, col, i) => {
+    const G0 = new T.Group(); G0.position.set(x, 0, z); G0.rotation.y = -s * Math.PI / 2 + (i - 1) * s * 0.18; scene.add(G0);                    // facing in toward the factory floor
+    const skin = new T.MeshStandardMaterial({ color: col, map: skinTex, bumpMap: skinBump, bumpScale: 5, roughness: 0.78 }), B = new T.Group(); G0.add(B);
+    const body = new T.Mesh(GEO.body, skin), F = new T.Group(); for (const o of [body, F]) { o.scale.set(sc * 1.4, sc * 0.95, sc * 1.35); o.position.y = 0.76 * sc * 0.95; B.add(o); }
+    const black = new T.MeshBasicMaterial({ color: 0x080303 }), tooth = std(0xf2ecd8, 0.3, 0), red = glow(0xff1408, 4.5);
+    anim.giantEyes = anim.giantEyes || [];
+    for (const sd of [-1, 1]) { // deep sockets, burning red eyes, heavy brows
+      mesh(GEO.sphere, black, sd * 0.125, 0.4, 0.262, 0.075, 0.06, 0.045, F); const e = mesh(GEO.sphere, red, sd * 0.125, 0.395, 0.292, 0.04, 0.034, 0.02, F); anim.giantEyes.push(e); mesh(GEO.sphere, glow(0xfff2c0, 5), sd * 0.125 - 0.012, 0.402, 0.31, 0.011, 0.011, 0.006, F);
+      box(0.17, 0.035, 0.05, std(0x3a2a18, 0.8, 0), sd * 0.125, 0.47, 0.285, F).rotation.z = -sd * 0.42;
+      const arm = new T.Mesh(GEO.body, skin); arm.scale.set(sc * 0.36, sc * 0.5, sc * 0.36); arm.position.set(sd * 0.56 * sc, 0.42 * sc, 0.12 * sc); arm.rotation.set(0.5, 0, sd * 0.5); B.add(arm);
+      const leg = new T.Mesh(GEO.body, skin); leg.scale.set(sc * 0.42, sc * 0.5, sc * 0.42); leg.position.set(sd * 0.3 * sc, 0.2 * sc, 0.5 * sc); leg.rotation.set(Math.PI / 2 - 0.12, 0, sd * 0.25); G0.add(leg);   // legs stuck out in front: it is sitting down
+    }
+    mesh(GEO.sphere, black, 0, 0.17, 0.3, 0.19, 0.075, 0.05, F);                                                                                        // a wide, dark mouth
+    for (let k = 0; k < 9; k++) { const u = (k - 4) / 4, x2 = u * 0.165, zz = 0.335 - u * u * 0.03; mesh(GEO.cone, tooth, x2, 0.215 - Math.abs(u) * 0.02, zz, 0.017, 0.06 + (k % 2) * 0.02, 0.012, F).rotation.x = Math.PI; if (k < 8) mesh(GEO.cone, tooth, x2 + 0.02, 0.125 + Math.abs(u) * 0.018, zz, 0.016, 0.05 + (k % 2) * 0.018, 0.012, F); }   // rows of sharp teeth
+    const hoseM = std(0x242220, 0.45, 0.4), fluid = glow(0xff7a1a, 2.6);
+    for (const [hx, hy] of [[-0.24, 1.0], [0.24, 1.0], [0, 0.55]]) { // fat hoses running from the ceiling into its back
+      const c = new T.CatmullRomCurve3([new T.Vector3(hx * sc, hy * sc, -0.36 * sc), new T.Vector3(hx * sc * 1.6, (hy + 0.25) * sc, -0.85 * sc), new T.Vector3(hx * sc * 2.4, Math.min(WALL_H - 3, (hy + 0.9) * sc + 3), -1.25 * sc), new T.Vector3(hx * sc * 2.6, WALL_H, -1.3 * sc)]);
+      G0.add(new T.Mesh(new T.TubeGeometry(c, 28, 0.085 * sc, 12), hoseM));
+      for (const t of [0.03, 0.3, 0.55, 0.8]) { const r = new T.Mesh(new T.TorusGeometry(0.1 * sc, 0.022 * sc, 8, 22), t < 0.1 ? std(0xc8ccd0, 0.2, 1) : fluid), p = c.getPoint(t); r.position.copy(p); r.lookAt(p.clone().add(c.getTangent(t))); G0.add(r); }
+    }
+    (anim.giants = anim.giants || []).push({ B, ph: rand(6.28), spd: rand(0.7, 1.05) });
+  };
   // the closed-off wings: big machinery you can see but never reach
   for (const s of [-1, 1]) {
-    [[52, -14, 0xff2a1a], [62, 4, 0x3fd04a], [54, 16, 0xffc21a], [71, -8, 0xff2a1a], [70, 17, 0x3fd04a]].forEach(([x, z, col], i) => {
+    (FRY ? [] : [[52, -14, 0xff2a1a], [62, 4, 0x3fd04a], [54, 16, 0xffc21a], [71, -8, 0xff2a1a], [70, 17, 0x3fd04a]]).forEach(([x, z, col], i) => {
       const r = 3 + (i % 2), h = 9 + i % 3 * 2;
       mesh(GEO.cyl, darkM, s * x, 0.5, z, r + 0.3, 1, r + 0.3); mesh(GEO.cyl, darkM, s * x, h + 1.2, z, r + 0.3, 0.8, r + 0.3);
       mesh(GEO.cylLo, new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, roughness: 0.25 }), s * x, h / 2 + 0.8, z, r - 0.5, h * 0.8, r - 0.5);
@@ -789,8 +839,9 @@ const worldStart = scene.children.length;
       const p = mesh(GEO.cylLo, std(0x1a2436, 0.3, 0.9), s * x, h + 5, z, 0.5, WALL_H - h - 2, 0.5);
     });
     box(30, 0.5, 5, deckM, s * 62, 12, -21); box(30, 0.12, 0.12, neonC, s * 62, 12.3, -18.5);           // catwalk
-    box(26, 1.1, 3, frameM, s * 60, 0.55, -3); box(26, 0.08, 2.4, neonB, s * 60, 1.14, -3);                // conveyor
-    for (let i = 0; i < 6; i++) solid(box(2.4, 2.4, 2.4, std(0x121b2b, 0.35, 0.8), s * (49 + i * 4.2), 1.2 + (i % 2) * 2.4, 22 - (i % 3))).rotation.y = i;
+    if (FRY) [[57, -11, 7.2, 0xb08a52], [67, 4.5, 9, 0x8c6438], [56, 16.5, 5.6, 0xc9a56b]].forEach(([x, z, sc, col], i) => giantSpud(s, s * x, z, sc, col, i));
+    if (!FRY) { box(26, 1.1, 3, frameM, s * 60, 0.55, -3); box(26, 0.08, 2.4, neonB, s * 60, 1.14, -3); }                // conveyor
+    if (!FRY) for (let i = 0; i < 6; i++) solid(box(2.4, 2.4, 2.4, std(0x121b2b, 0.35, 0.8), s * (49 + i * 4.2), 1.2 + (i % 2) * 2.4, 22 - (i % 3))).rotation.y = i;
     for (const z of [-20, -6, 10, 22]) { mesh(GEO.cylLo, darkM, s * 76, WALL_H / 2, z, 1.2, WALL_H, 1.2); box(0.2, WALL_H - 2, 0.2, neonB, s * 74.7, WALL_H / 2, z); }
   }
   // upstairs: side balconies, the bridge, and two long staircases beside the tube
@@ -928,7 +979,7 @@ const worldStart = scene.children.length;
   anim.piston = mesh(GEO.cyl, chromeG, -3.2, 1.5, sz + 0.4, 0.14, 0.5, 0.14); mesh(GEO.cyl, steelG, -3.2, 1.36, sz + 0.4, 0.2, 0.14, 0.2);
   { const dial = new T.Mesh(new T.CircleGeometry(0.2, 24), glow(0xcfe6ff, 1.2)); dial.position.set(-3.2, 0.72, sz - 0.705); dial.rotation.y = Math.PI; scene.add(dial); anim.needle = box(0.02, 0.17, 0.01, glow(0xff2d2d, 3), -3.2, 0.72, sz - 0.71); }
   // the glass pipe: up out of the pump, over the top of the shield, and down into the canner
-  anim.pipe = new T.CatmullRomCurve3((FRY ? [[-3.2, 1.3, sz - 0.25], [-3.2, 2.7, sz - 0.2], [-3.3, 3.55, sz + 0.9], [-3.9, 3.7, 14.4], [-4.75, 3.6, 16.2], [-5, 3.2, 17.2], [-5, 2.35, 17.45]] : [[-3.2, 1.3, sz - 0.25], [-3.2, 2.7, sz - 0.2], [-3.2, 3.55, sz + 0.9], [-3.05, 3.6, 14.6], [-2.6, 3.5, 16.4], [-2.5, 3.1, 17.3], [-2.5, 2.55, 17.4]]).map(p => new T.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.3);
+  anim.pipe = new T.CatmullRomCurve3((FRY ? [[-3.2, 1.3, sz - 0.25], [-3.2, 2.7, sz - 0.2], [-3.5, 3.55, sz + 0.9], [-4.6, 3.75, 14.4], [-6.1, 3.75, 16.5], [-6.95, 3.4, 18.4], [-7.05, 2.35, 19.2]] : [[-3.2, 1.3, sz - 0.25], [-3.2, 2.7, sz - 0.2], [-3.2, 3.55, sz + 0.9], [-3.05, 3.6, 14.6], [-2.6, 3.5, 16.4], [-2.5, 3.1, 17.3], [-2.5, 2.55, 17.4]]).map(p => new T.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.3);
   const glassP = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.34, 22), new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0, depthWrite: false, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.02, side: T.DoubleSide })); glassP.renderOrder = 4; scene.add(glassP);
   { const edge = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.355, 22), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {}, vertexShader: 'varying float vF; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float vF; void main(){ float f = clamp(pow(clamp(vF, 0.0, 1.0), 3.0), 0.0, 1.0); gl_FragColor = vec4(vec3(0.45, 0.75, 1.0) * f * 0.5, 1.0); }' })); edge.renderOrder = 5; scene.add(edge);   // the thick rim of the glass catching the light
     const sludgeTex = canvasTex(256, 256, (g, w) => { g.fillStyle = '#b8605c'; g.fillRect(0, 0, w, w); for (let i = 0; i < 420; i++) { const r = rand(3, 13); g.fillStyle = ['#7a0a10', '#d99088', '#e8b0a4', '#94201e', '#c9746c', '#f0d8c8'][i % 6]; g.globalAlpha = rand(0.35, 0.9); g.beginPath(); g.ellipse(rand(w), rand(w), r * rand(1, 2.4), r, 0, 0, 6.3); g.fill(); } });
@@ -941,7 +992,7 @@ const worldStart = scene.children.length;
     c.add(new T.Mesh(new T.TorusGeometry(0.36, 0.03, 8, 28), new T.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 })));   // rubber gasket
     for (let k = 0; k < 8; k++) { const b = new T.Mesh(GEO.cylLo, chromeG); b.scale.set(0.022, 0.13, 0.022); b.rotation.x = Math.PI / 2; b.position.set(Math.cos(k / 8 * 6.283) * 0.4, Math.sin(k / 8 * 6.283) * 0.4, 0); c.add(b); }
   }
-  for (const [x, z] of FRY ? [[-3.5, 13.2], [-4.25, 15.2]] : [[-3.1, 13.2], [-3.1, 15.2]]) { box(0.07, 3.3, 0.07, steelG, x, 1.65, z); box(0.5, 0.06, 0.07, steelG, x, 3.2, z); }                 // pipe stands
+  for (const [x, z] of FRY ? [[-3.95, 13.2], [-5.1, 15.2]] : [[-3.1, 13.2], [-3.1, 15.2]]) { box(0.07, 3.3, 0.07, steelG, x, 1.65, z); box(0.5, 0.06, 0.07, steelG, x, 3.2, z); }                 // pipe stands
   anim.pasteMesh = new T.InstancedMesh(GEO.ball, isTouch ? new T.MeshStandardMaterial({ roughness: 0.2 }) : new T.MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 }), 150);
   for (let i = 0; i < 150; i++) anim.pasteMesh.setColorAt(i, new T.Color(1, 1, 1)); anim.pasteMesh.count = 0; anim.pasteMesh.frustumCulled = false; scene.add(anim.pasteMesh);
   if (!FRY) {
@@ -951,25 +1002,33 @@ const worldStart = scene.children.length;
     const gear = new T.Mesh(new T.TorusGeometry(0.34, 0.08, 6, 10), chromeG); gear.position.set(-2.5, 1.2, 17.4 - 0.87); scene.add(gear); anim.spin.push({ m: gear, spd: 1.6, ax: 'z' });
     anim.canLight = mesh(GEO.sphere, new T.MeshBasicMaterial({ color: 0x2bff88, fog: false }), -1.9, 2.75, 16.8, 0.09); }
   sign(1.5, 0.4, neonText(512, 130, (g, w, h) => { txt(g, 'CANNER', w / 2, h / 2 + 2, '900 84px Arial Black, Arial', '#2bff88', 12); }, 1.7), -2.5, 2.42, 17.4 - 0.87, Math.PI);
-  } else { // the fry line behind the shield: fried potatoes drop into the crusher, a ram shoves them through the fry maker's cutting grid, and cartons of fries ride the belt to the SELL chute
-    const X = -5, glassC = new T.MeshPhysicalMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0, depthWrite: false, side: T.DoubleSide, envMapIntensity: 2 });
-    solid(box(1.9, 1.1, 2.7, steelG, X, 0.55, 17.5)); box(1.94, 0.3, 2.74, stripeM, X, 0.8, 17.5);                                              // the bed everything sits on
-    box(1.5, 1.3, 0.9, steelG, X, 1.75, 16.62); for (const sd of [-1, 1]) mesh(GEO.cyl, chromeG, X + sd * 0.45, 1.75, 16.62, 0.16, 0.92, 0.16).rotation.x = Math.PI / 2;   // hydraulic block
-    const ch = box(1.5, 1.25, 1.2, glassC, X, 1.73, 17.68); ch.renderOrder = 4; for (const sd of [-1, 1]) for (const y of [1.12, 2.36]) box(0.07, 0.07, 1.24, chromeG, X + sd * 0.75, y, 17.68);   // the glass crushing chamber
-    box(1.6, 0.08, 1.24, steelG, X, 2.4, 17.68); mesh(GEO.cyl, chromeG, X, 2.5, 17.45, 0.42, 0.2, 0.42);                                          // lid, and the collar the pipe drops into
-    anim.press = new T.Group(); anim.press.position.set(X, 1.73, 17.12); scene.add(anim.press); box(1.36, 1.1, 0.14, chromeG, 0, 0, 0, anim.press); for (const [x, y] of [[-0.4, 0.3], [0.4, 0.3], [-0.4, -0.3], [0.4, -0.3]]) box(0.22, 0.22, 0.06, steelG, x, y, 0.1, anim.press);
+  } else { // the fry line behind the shield: fried potatoes drop into the crusher, a ram shoves them through the fry maker's cutting grid, and cartons of fries ride the belt across to the front of the SELL chute
+    const FL = new T.Group(); FL.position.set(-7, 0, 19.2); FL.rotation.y = Math.PI / 2; scene.add(FL);   // built along its own z axis: that runs toward the chute, and its +x side faces the room
+    const glassC = new T.MeshPhysicalMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0, depthWrite: false, side: T.DoubleSide, envMapIntensity: 2 });
+    const fb = (w, h, d, m, x, y, z) => box(w, h, d, m, x, y, z, FL), fsign = (pw, ph, str, x, y, z, px) => { const m = new T.Mesh(new T.PlaneGeometry(pw, ph), neonText(512, 110, (g, w, h) => { txt(g, str, w / 2, h / 2 + 2, '900 74px Arial Black, Arial', '#ffa53d', 12); }, 1.7)); m.position.set(x, y, z); m.rotation.y = Math.PI / 2; FL.add(m); };
+    solid(fb(1.9, 1.1, 3.0, steelG, 0, 0.55, 0.1)); fb(1.94, 0.3, 3.04, stripeM, 0, 0.8, 0.1);                                                  // the bed everything sits on
+    fb(1.5, 1.3, 0.9, steelG, 0, 1.75, -0.9); for (const sd of [-1, 1]) mesh(GEO.cyl, chromeG, sd * 0.45, 1.75, -0.9, 0.16, 0.92, 0.16, FL).rotation.x = Math.PI / 2;   // hydraulic block
+    const ch = fb(1.5, 1.25, 1.2, glassC, 0, 1.73, 0.16); ch.renderOrder = 4; for (const sd of [-1, 1]) for (const y of [1.12, 2.36]) fb(0.07, 0.07, 1.24, chromeG, sd * 0.75, y, 0.16);   // the glass crushing chamber
+    fb(1.6, 0.08, 1.24, steelG, 0, 2.4, 0.16); mesh(GEO.cyl, chromeG, 0, 2.5, 0, 0.42, 0.2, 0.42, FL);                                            // lid, and the collar the pipe drops into
+    anim.press = new T.Group(); anim.press.position.set(0, 1.73, -0.4); FL.add(anim.press); box(1.36, 1.1, 0.14, chromeG, 0, 0, 0, anim.press); for (const [x, y] of [[-0.4, 0.3], [0.4, 0.3], [-0.4, -0.3], [0.4, -0.3]]) box(0.22, 0.22, 0.06, steelG, x, y, 0.1, anim.press);
     { const rod = mesh(GEO.cyl, chromeG, 0, 0, -0.6, 0.09, 1.2, 0.09, anim.press); rod.rotation.x = Math.PI / 2; }
-    // the fry maker: a frame holding a grid of blades
-    box(1.9, 1.7, 0.4, steelG, X, 1.9, 18.5); box(1.94, 0.22, 0.44, stripeM, X, 2.64, 18.5);
-    { const bars = []; for (let k = -4; k <= 4; k++) { bars.push([GEO.box, M4(X + k * 0.15, 1.73, 18.5, 0.018, 1.2, 0.42), 0xe6ebf0], [GEO.box, M4(X, 1.73 + k * 0.135, 18.5, 1.36, 0.018, 0.42), 0xe6ebf0]); } scene.add(new T.Mesh(merge(bars), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 1 })));
-      box(1.36, 1.2, 0.02, new T.MeshBasicMaterial({ color: 0x0a0806 }), X, 1.73, 18.42); }
-    { const st = []; for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) if ((i * 7 + j * 3) % 5) st.push([GEO.box, M4(X + (i + 0.5) * 0.15 + rand(-0.01, 0.01), 1.73 + (j + 0.5) * 0.135, 0.5, 0.1, 0.09, 1, 0, 0, 0), (i + j) % 3 ? 0xf2c84a : 0xe8b030]);
-      anim.fryOut = new T.Mesh(merge(st), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })); anim.fryOut.position.z = 18.7; anim.fryOut.scale.z = 0.01; scene.add(anim.fryOut); }   // fries squeezing out of the grid
-    box(1.7, 0.5, 0.5, steelG, X, 1.25, 18.85); box(1.5, 0.04, 0.5, chromeG, X, 1.14, 18.92).rotation.x = 0.35;                                  // chute onto the belt
-    anim.canLight = mesh(GEO.sphere, new T.MeshBasicMaterial({ color: 0x2bff88, fog: false }), X + 0.7, 2.86, 18.5, 0.09);
-    sign(1.5, 0.36, neonText(512, 120, (g, w, h) => { txt(g, 'CRUSHER', w / 2, h / 2 + 2, '900 80px Arial Black, Arial', '#ffa53d', 12); }, 1.7), X, 2.02, 16.62 - 0.46, Math.PI);
-    for (const ry of [Math.PI / 2, -Math.PI / 2]) sign(1.9, 0.4, neonText(512, 110, (g, w, h) => { txt(g, 'FRY MAKER', w / 2, h / 2 + 2, '900 74px Arial Black, Arial', '#ffa53d', 12); }, 1.7), X + (ry > 0 ? 0.96 : -0.96), 2.05, 18.5, ry).scale.set(0.2, 1, 1);
-    sign(1.7, 0.36, neonText(512, 110, (g, w, h) => { txt(g, 'FRY MAKER', w / 2, h / 2 + 2, '900 74px Arial Black, Arial', '#ffa53d', 12); }, 1.7), X, 2.95, 18.5, Math.PI);
+    fb(1.9, 1.7, 0.4, steelG, 0, 1.9, 0.98); fb(1.94, 0.22, 0.44, stripeM, 0, 2.64, 0.98);                                                        // the fry maker: a frame holding a grid of blades
+    { const bars = []; for (let k = -4; k <= 4; k++) bars.push([GEO.box, M4(k * 0.15, 1.73, 0.98, 0.018, 1.2, 0.42), 0xe6ebf0], [GEO.box, M4(0, 1.73 + k * 0.135, 0.98, 1.36, 0.018, 0.42), 0xe6ebf0]); FL.add(new T.Mesh(merge(bars), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 1 })));
+      fb(1.36, 1.2, 0.02, new T.MeshBasicMaterial({ color: 0x0a0806 }), 0, 1.73, 0.9); }
+    { const st = []; for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) if ((i * 7 + j * 3) % 5) st.push([GEO.box, M4((i + 0.5) * 0.15 + rand(-0.01, 0.01), 1.73 + (j + 0.5) * 0.135, 0.5, 0.1, 0.09, 1, 0, 0, 0), (i + j) % 3 ? 0xf2c84a : 0xe8b030]);
+      anim.fryOut = new T.Mesh(merge(st), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })); anim.fryOut.position.z = 1.18; anim.fryOut.scale.z = 0.01; FL.add(anim.fryOut); }   // fries squeezing out of the grid
+    fb(1.7, 0.5, 0.45, steelG, 0, 1.25, 1.38); fb(1.5, 0.04, 0.5, chromeG, 0, 1.14, 1.42).rotation.x = 0.35;                                     // chute onto the belt
+    anim.canLight = mesh(GEO.sphere, new T.MeshBasicMaterial({ color: 0x2bff88, fog: false }), 0.7, 2.86, 0.98, 0.09, 0.09, 0.09, FL);
+    fsign(1.5, 0.34, 'CRUSHER', 0.96, 0.32, -0.2); fsign(1.5, 0.34, 'FRY MAKER', 0.0, 3.0, 0.9);
+    // the belt: 4.4 m of it, wide and clear, ending in front of the chute
+    const bl = FBELT.x1 - FBELT.x0, zc = 1.6 + bl / 2, dk = std(0x141c2b, 0.3, 0.85), fr = std(0x0e1522, 0.25, 0.9);
+    anim.fbeltTex = canvasTex(128, 128, (g) => { g.fillStyle = '#16181c'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#3a3e46'; g.lineWidth = 9; for (let y = -20; y < 150; y += 42) { g.beginPath(); g.moveTo(8, y); g.lineTo(64, y + 30); g.lineTo(120, y); g.stroke(); } g.fillStyle = '#ff7a1a'; g.fillRect(0, 0, 5, 128); g.fillRect(123, 0, 5, 128); });
+    anim.fbeltTex.wrapS = anim.fbeltTex.wrapT = T.RepeatWrapping; anim.fbeltTex.repeat.set(1, bl / 1.4);
+    solid(fb(1.9, 0.16, bl, fr, 0, 0.9, zc)); const top = new T.Mesh(new T.PlaneGeometry(1.66, bl), new T.MeshStandardMaterial({ map: anim.fbeltTex, roughness: 0.75 })); top.rotation.x = -Math.PI / 2; top.position.set(0, 0.985, zc); top.receiveShadow = true; FL.add(top);
+    for (const sd of [-1, 1]) { fb(0.1, 0.24, bl, dk, sd * 0.9, 1.06, zc); fb(0.04, 0.04, bl, neonC, sd * 0.9, 1.2, zc); for (let z = 1.9; z < 1.6 + bl; z += 1.3) fb(0.14, 0.86, 0.14, fr, sd * 0.8, 0.43, z); }
+    for (const z of [1.6, 1.6 + bl]) mesh(GEO.cylLo, std(0x8a96a8, 0.25, 0.95), 0, 0.9, z, 0.13, 1.8, 0.13, FL).rotation.z = Math.PI / 2;
+    fb(0.55, 0.6, 0.7, dk, -1.3, 0.7, 2.2); fb(0.08, 0.08, 0.08, glow(0x2bff88, 4), -1.3, 1.04, 2.2);                                             // the motor
+    { const pad = new T.Mesh(new T.RingGeometry(0.7, 0.85, 40), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0.2, 0.014, 19.2); scene.add(pad); }   // a painted ring where the fries land
   }
   // the sell zone under the bridge: portal + energy shield
   const zw = ZONE.x1 - ZONE.x0, zd = ZONE.z1 - ZONE.z0, zh = BAL_H - 0.5;
@@ -980,8 +1039,8 @@ const worldStart = scene.children.length;
   const hz = HZ - 0.06, face = m => { m.rotation.y = Math.PI; return m; };
   { // the SELL chute: a huge polished funnel, tipped back at an angle, swallowing cans
     const g = new T.Group(), R = HOLE.r; g.position.set(HOLE.x, HOLE.y, HOLE.z); g.rotation.set(HOLE.tilt, Math.PI, 0); scene.add(g);
-    const gloss = isTouch ? std(0x0a1a3a, 0.08, 0.9) : new T.MeshPhysicalMaterial({ color: 0x0a1a3a, roughness: 0.05, metalness: 0.9, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
-    const inner = gloss.clone(); inner.side = T.DoubleSide; inner.color.set(0x10306a); inner.emissive = new T.Color(0x0a2a66); inner.emissiveIntensity = 0.35;
+    const gloss = isTouch ? std(FRY ? 0x26221e : 0x0a1a3a, 0.08, 0.9) : new T.MeshPhysicalMaterial({ color: FRY ? 0x26221e : 0x0a1a3a, roughness: 0.05, metalness: 0.9, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
+    const inner = gloss.clone(); inner.side = T.DoubleSide; inner.color.set(FRY ? 0x4a2208 : 0x10306a); inner.emissive = new T.Color(FRY ? 0x5a2400 : 0x0a2a66); inner.emissiveIntensity = FRY ? 0.25 : 0.35;
     const fun = new T.Mesh(new T.LatheGeometry([[R, 0], [R * 0.93, -0.3], [R * 0.76, -0.9], [R * 0.56, -1.6], [R * 0.42, -2.2], [R * 0.36, -2.8]].map(p => new T.Vector2(p[0], p[1])), 64), inner); fun.rotation.x = Math.PI / 2; g.add(fun);   // the mirror-smooth throat
     const drum = new T.Mesh(new T.CylinderGeometry(R + 0.34, R + 0.34, 3.4, 56, 1, true), gloss); drum.rotation.x = Math.PI / 2; drum.position.z = -1.55; g.add(drum);
     const back = new T.Mesh(new T.CircleGeometry(R + 0.34, 56), new T.MeshBasicMaterial({ color: 0x000103, side: T.DoubleSide })); back.position.z = -3.25; g.add(back);
@@ -1093,6 +1152,21 @@ scene.add(mainWorld);
 const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 63); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 (function dressRoom() { // extra atmosphere and hardware for the main facility
   THEME = FRY;
+  if (FRY) { // things only the fry factory has: sacks and crates of potatoes, heat lamps, painted lanes on the floor
+    const D = mainWorld, burlap = new T.MeshStandardMaterial({ color: 0xb8956a, roughness: 0.95, map: canvasTex(64, 64, (g) => { g.fillStyle = '#d8c4a0'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(90,60,30,.35)'; for (let i = 0; i < 64; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } }) });
+    const woodT = canvasTex(128, 128, (g) => { g.fillStyle = '#a8763e'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#9a6a36' : '#b07e44'; g.fillRect(0, i * 32 + 2, 128, 28); } g.fillStyle = '#6a4420'; g.fillRect(0, 0, 10, 128); g.fillRect(118, 0, 10, 128); g.fillStyle = 'rgba(40,20,5,.5)'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText("CASEY'S", 64, 74, 96); });
+    const wood = new T.MeshStandardMaterial({ map: woodT, roughness: 0.8 }), spud = new T.MeshStandardMaterial({ color: 0xc9a56b, map: skinTex, roughness: 0.78 });
+    for (const [x, z, ry] of PILES) { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = ry; D.add(g);
+      for (const [cx, cy, cz, q] of [[-0.8, 0.6, -0.5, 1.2], [0.55, 0.55, -0.6, 1.1], [-0.6, 1.7, -0.55, 1.0]]) { const c = box(q, q, q, wood, cx, cy, cz, g); c.rotation.y = rand(-0.15, 0.15); c.castShadow = true; }
+      for (let k = 0; k < 6; k++) { const m = new T.Mesh(GEO.body, spud); m.scale.setScalar(rand(0.28, 0.4)); m.position.set(0.55 + rand(-0.35, 0.35), 1.2 + rand(0.12), -0.6 + rand(-0.35, 0.35)); m.rotation.set(rand(6), rand(6), rand(6)); g.add(m); }
+      for (let k = 0; k < 7; k++) { const sk = mesh(GEO.sphere, burlap, -0.9 + (k % 3) * 0.75 + (k > 2 ? 0.35 : 0) + (k > 4 ? 0.3 : 0), 0.22 + (k > 2 ? 0.38 : 0) + (k > 4 ? 0.36 : 0), 0.75 + rand(-0.08, 0.08), 0.52, 0.24, 0.36, g); sk.rotation.y = rand(-0.3, 0.3); sk.castShadow = true; } }
+    for (let i = 0; i < 6; i++) { const x = -20 + i * 8; box(0.04, 6.5, 0.04, std(0x1c1c1f, 0.5, 0.5), x, WALL_H - 3.25, -4, D); const shade = new T.Mesh(new T.ConeGeometry(0.95, 0.75, 24, 1, true), std(0xf2f2ee, 0.3, 0.4, { side: T.DoubleSide })); shade.position.set(x, WALL_H - 6.6, -4); D.add(shade);
+      mesh(GEO.sphere, glow(0xff8a2a, 2.6), x, WALL_H - 6.85, -4, 0.3, 0.2, 0.3, D); }                                                                                                    // a row of orange heat lamps
+    const paint = [], lane = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+    for (const sx of [-1, 1]) for (let z = -15; z < 7.5; z += 2.2) paint.push([GEO.box, M4(sx * 4.2, 0.012, z, 0.22, 0.004, 1.3), 0xff7a1a]);                                            // dashed lanes from the delivery bay to the fryer
+    for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) paint.push([GEO.box, M4(sx * 0.42, 0.012, 4.2 + k * 1.3, 0.2, 0.004, 1.0, 0, sx * 0.7, 0), 0xff7a1a]);                          // chevrons pointing at it
+    D.add(new T.Mesh(merge(paint), lane));
+  }
   { const dirt = canvasTex(1024, 512, (g, w, h) => { for (let i = 0; i < 150; i++) { const x = rand(w), y = rand(h), r = rand(30, 150), gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,' + rand(0.12, 0.42) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(0,0,0,' + rand(0.1, 0.3) + ')'; g.lineWidth = rand(2, 7); const x = rand(w), y = rand(h); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + rand(-90, 90), y + rand(-50, 50), x + rand(-140, 140), y + rand(-70, 70), x + rand(-200, 200), y + rand(-90, 90)); g.stroke(); } });
     const m = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshBasicMaterial({ map: dirt, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.006; mainWorld.add(m); }   // grime and tyre marks so no two plates look alike
   const W = mainWorld, metal = std(0x141c2b, 0.3, 0.9), pipeM = std(0x2a3446, 0.22, 0.95);
@@ -1380,6 +1454,10 @@ function updateCans(dt) {
     const c = cans[i];
     if (c.noGrab > 0) c.noGrab -= dt;
     if (grabbing && !locked && suckToward(c, vr, P.carry.length < cap)) { P.carry.push({ k: 1, val: c.val, gold: c.gold }); SFX.pickup(); P.gulp = 1; cans[i] = cans[cans.length - 1]; cans.pop(); continue; }
+    if (FRY && G.level === 'main' && !c.thrown && c.x >= FBELT.x0 - 0.15 && c.x < FBELT.x1 && Math.abs(c.z - FBELT.z) < 0.9 && Math.abs(c.y - (FBELT.y + 0.17)) < 0.09 && Math.abs(c.vy) < 2.5) { // riding the fry belt
+      c.x += FBELT.spd * dt; c.z = clamp(c.z, FBELT.z - 0.6, FBELT.z + 0.6); c.y = FBELT.y + 0.17; c.vx = c.vy = c.vz = 0; c.rx = c.rz = 0; c.rest = true;
+      if (c.x >= FBELT.x1) { c.rest = false; c.x = FBELT.x1 + 0.12; c.vx = 2.0; c.vy = 1.3; }   // tipped off the end, in front of the chute
+    }
     if (beltLv() && G.level === 'main' && !c.thrown && c.z >= BELT.z0 - 0.15 && c.z < BELT.surf.z1 && Math.abs(c.x - BELT.x) < 1.15 && Math.abs(c.y - (BELT.y + 0.17)) < 0.09 && Math.abs(c.vy) < 2.5) { // riding the conveyor
       c.z += BELT.spd[beltLv()] * dt; c.x = clamp(c.x, BELT.x - 0.85, BELT.x + 0.85); c.y = BELT.y + 0.17; c.vx = c.vy = c.vz = 0; c.rx = c.rz = 0; c.rest = true;
       if (c.z >= Math.min(BELT.surf.z1, beltLv() >= 4 ? HOLE.beltZ : 99)) { if (beltLv() >= 4) { sellCan(i); continue; } c.rest = false; c.z = BELT.surf.z1 + 0.12; c.vz = BELT.spd[beltLv()]; c.vy = 1.2; }   // sold at the hole, or tipped off the end
@@ -1420,7 +1498,7 @@ function updateCans(dt) {
   for (let i = SHRED.queue.length - 1; i >= 0; i--) {
     const q = SHRED.queue[i]; q.t -= dt;
     if (q.t <= 0) { // a can pops out of the canner's spout
-      if (FRY) spawnCan(BELT.x + rand(-0.45, 0.45), BELT.y + 0.17, BELT.z0 + 0.25, 0, 0, 0, q.val, q.gold, false);   // a carton of fries slides out onto the belt
+      if (FRY) spawnCan(FBELT.x0 + 0.25, FBELT.y + 0.17, FBELT.z + rand(-0.45, 0.45), 0, 0, 0, q.val, q.gold, false);   // a carton of fries slides out onto the belt
       else if (U.belt) spawnCan(-0.8, 1.85, 17.5 + rand(-0.2, 0.2), rand(0.6, 1.2), 0.6, rand(-0.2, 0.2), q.val, q.gold, false); else spawnCan(-1.15, 1.72, 17.4 + rand(-0.15, 0.15), rand(1.6, 3.8), rand(1.2, 3), rand(-1.2, 1.2), q.val, q.gold, false);
       SHRED.kick = 1; SHRED.queue.splice(i, 1); tone('square', 520, 300, 0.05, 0.05); for (let k = 0; k < 3; k++) drop(-1.15, 1.75, 17.4, rand(0.5, 2), rand(0.5, 1.5), rand(-0.6, 0.6), 0xaab4c2, 0.6, 0.05, -1, 0);
     }
@@ -2580,6 +2658,71 @@ function buildVM() {
     for (let i = 0; i < 4; i++) b(0.04, 0.006, 0.052, rubber, 0, -0.035 + i * 0.022, 0.004 + i * 0.004).rotation.x = 0.2;                                       // grip ridges
     b(0.014, 0.014, 0.05, chrome, 0.03, 0.11, 0.03); b(0.01, 0.02, 0.01, glow(0xff2d5e, 3), 0.03, 0.125, 0.05);                                                 // charging handle + light
   };
+  if (FRY) { // ---------- the fry factory's weapons ----------
+    const wood = std(0x8a5a2e, 0.6, 0), white = std(0xf2f2ee, 0.3, 0.2), org = glossy(0xff7a1a), red = glossy(0xd8261c), fryM = std(0xf2c84a, 0.55, 0), foil = std(0xd8dce0, 0.25, 1), spudM = new T.MeshStandardMaterial({ color: 0xc9a56b, map: skinTex, bumpMap: skinBump, bumpScale: 2, roughness: 0.75 });
+    const spud = (x, y, z, sc, rx = 0) => { const m = new T.Mesh(GEO.body, spudM); m.scale.setScalar(sc); m.position.set(x, y, z); m.rotation.x = rx; tool.add(m); return m; };
+    const stock = () => { b(0.036, 0.11, 0.045, dark, 0, 0, 0).rotation.x = 0.2; b(0.008, 0.032, 0.012, chrome, 0, 0.042, -0.04).rotation.x = -0.3; };
+    if (w === 'masher') { // a long-handled smash hammer with a spiked steel head
+      hold(R, 0, 0, 0); tool.rotation.x = -0.55;
+      cyy(0.019, 0.56, wood, 0, 0.2, 0); for (const y of [-0.04, 0.02, 0.08]) ring(0.021, 0.004, dark, 0, y, 0).rotation.x = Math.PI / 2; cyy(0.026, 0.05, steel, 0, 0.47, 0);
+      b(0.26, 0.13, 0.13, steel, 0, 0.54, 0); for (const sx of [-1, 1]) { b(0.02, 0.15, 0.15, chrome, sx * 0.135, 0.54, 0); for (let i = 0; i < 9; i++) { const sp = mesh(GEO.cone, chrome, sx * 0.158, 0.495 + Math.floor(i / 3) * 0.045, -0.045 + (i % 3) * 0.045, 0.014, 0.035, 0.014, tool); sp.rotation.z = -sx * Math.PI / 2; } }
+      b(0.2, 0.012, 0.132, glow(0xff7a1a, 2.4), 0, 0.54, 0);
+    }
+    if (w === 'peeler') { // a swivel peeler: orange grip, steel bow, a slotted blade
+      hold(R, 0, 0, 0); tool.rotation.x = -0.75;
+      cyy(0.021, 0.17, org, 0, 0, 0); cyy(0.017, 0.03, chrome, 0, 0.1, 0); for (const sx of [-1, 1]) { b(0.008, 0.36, 0.012, chrome, sx * 0.034, 0.3, 0); b(0.03, 0.008, 0.012, chrome, sx * 0.02, 0.118, 0); }
+      b(0.064, 0.3, 0.004, chrome, 0, 0.31, 0).rotation.y = 0.5; b(0.012, 0.24, 0.006, dark, 0, 0.31, 0); mesh(GEO.cone, chrome, 0, 0.51, 0, 0.036, 0.07, 0.008, tool);
+    }
+    if (w === 'spade') { // a short digging shovel, edge ground sharp
+      hold(R, 0, 0, 0); tool.rotation.x = -0.55;
+      cyy(0.017, 0.56, wood, 0, 0.2, 0); ring(0.05, 0.012, wood, 0, -0.12, 0); cyy(0.022, 0.08, steel, 0, 0.48, 0);
+      b(0.2, 0.22, 0.012, steel, 0, 0.62, 0.006); for (const sx of [-1, 1]) b(0.012, 0.22, 0.03, steel, sx * 0.1, 0.62, 0.014); const tip = mesh(GEO.cone, steel, 0, 0.77, 0.006, 0.1, 0.09, 0.006, tool); b(0.19, 0.012, 0.014, chrome, 0, 0.73, 0.006);
+    }
+    if (w === 'spudgun') { // potato pistol: a pipe-built spud gun with the next round jammed in the muzzle
+      hold(R, 0, 0, 0); lhand(-0.3, -0.3, 0.1); stock();
+      cz(0.052, 0.052, 0.15, org, 0, 0.1, 0.0); cz(0.056, 0.056, 0.02, steel, 0, 0.1, 0.08); cz(0.056, 0.056, 0.02, steel, 0, 0.1, -0.075); cz(0.03, 0.03, 0.3, white, 0, 0.1, -0.22); for (const z of [-0.1, -0.36]) ring(0.033, 0.006, steel, 0, 0.1, z);
+      spud(0, 0.1, -0.385, 0.075, Math.PI / 2); b(0.014, 0.03, 0.014, glow(0xff2a1a, 3), 0, 0.16, 0.03); b(0.03, 0.006, 0.1, glow(0xffa53d, 3), 0, 0.153, -0.03);
+    }
+    if (w === 'totsmg') { // tater tot SMG: a hopper of tots on top
+      hold(R, 0, 0, 0); lhand(-0.005, 0.02, -0.3); stock();
+      b(0.05, 0.07, 0.34, metal, 0, 0.09, -0.1); b(0.03, 0.1, 0.035, dark, 0, 0.01, -0.3); cz(0.028, 0.028, 0.2, white, 0, 0.095, -0.36); cz(0.034, 0.034, 0.03, chrome, 0, 0.095, -0.47);
+      b(0.09, 0.09, 0.14, org, 0, 0.17, -0.1); b(0.094, 0.012, 0.144, steel, 0, 0.215, -0.1); for (let i = 0; i < 7; i++) mesh(GEO.cylLo, std(0xd9962e, 0.7, 0), -0.025 + (i % 3) * 0.025, 0.228 + (i % 2) * 0.012, -0.14 + i * 0.012, 0.014, 0.03, 0.014, tool).rotation.set(rand(3), 0, rand(3));
+      b(0.052, 0.006, 0.2, glow(0xffa53d, 3), 0, 0.127, -0.2);
+    }
+    if (w === 'hash') { // hash brown blaster: a wide flat barrel that throws slabs
+      hold(R, 0, 0, 0); lhand(-0.005, 0.045, -0.42); stock();
+      b(0.07, 0.07, 0.3, metal, 0, 0.09, -0.06); b(0.16, 0.045, 0.42, steel, 0, 0.1, -0.4); b(0.17, 0.055, 0.03, chrome, 0, 0.1, -0.61); b(0.15, 0.03, 0.012, dark, 0, 0.1, -0.627);
+      b(0.1, 0.04, 0.12, dark, 0, 0.05, -0.42); b(0.11, 0.1, 0.12, org, 0, 0.17, -0.16); b(0.1, 0.02, 0.09, std(0xc98a2a, 0.8, 0), 0, 0.225, -0.16); b(0.164, 0.006, 0.3, glow(0xffa53d, 3), 0, 0.124, -0.4);
+    }
+    if (w === 'fryrifle') { // french fry rifle: long barrel, scope, and a carton of fries for a magazine
+      hold(R, 0, 0, 0); lhand(-0.005, 0.03, -0.4); stock();
+      b(0.05, 0.07, 0.4, white, 0, 0.085, -0.1); b(0.045, 0.07, 0.12, dark, 0, 0.065, 0.12); cz(0.014, 0.014, 0.7, steel, 0, 0.095, -0.62); cz(0.022, 0.022, 0.08, chrome, 0, 0.095, -0.96); b(0.04, 0.05, 0.2, dark, 0, 0.06, -0.4);
+      cz(0.022, 0.022, 0.2, metal, 0, 0.15, -0.27); ring(0.022, 0.004, glow(0xffa53d, 3), 0, 0.15, -0.37); b(0.012, 0.006, 0.3, glow(0xffa53d, 3), 0, 0.123, -0.52);
+      b(0.07, 0.09, 0.05, red, 0, 0.165, -0.05); for (let i = 0; i < 7; i++) b(0.011, 0.07 + (i % 3) * 0.015, 0.011, fryM, -0.026 + (i % 4) * 0.017, 0.235, -0.062 + Math.floor(i / 4) * 0.022).rotation.z = (i - 3) * 0.05;
+    }
+    if (w === 'oil') { // hot oil sprayer: a tank of golden oil and a blue pilot flame
+      hold(R, 0, 0, 0); lhand(-0.005, 0.02, -0.34); stock();
+      cz(0.04, 0.04, 0.46, metal, 0, 0.09, -0.16); cz(0.064, 0.064, 0.3, new T.MeshPhysicalMaterial({ color: 0xf0b030, roughness: 0.08, transparent: true, opacity: 0.85, emissive: new T.Color(0x7a4a00), emissiveIntensity: 0.6 }), 0, -0.02, -0.22);
+      for (const z of [-0.08, -0.36]) cz(0.068, 0.068, 0.02, steel, 0, -0.02, z); cz(0.03, 0.052, 0.12, chrome, 0, 0.09, -0.45); for (const z of [-0.1, -0.2, -0.3]) ring(0.043, 0.006, chrome, 0, 0.09, z);
+      mesh(GEO.sphere, glow(0x3ad0ff, 5), 0, 0.135, -0.5, 0.012, 0.012, 0.012, tool); b(0.03, 0.02, 0.2, glow(0xffb347, 3), 0, 0.134, -0.12);
+    }
+    if (w === 'baked') { // baked potato launcher: a fat tube with a foil-wrapped spud in the breech
+      hold(R, 0, 0, 0); lhand(-0.005, 0.0, -0.36); stock();
+      cz(0.075, 0.075, 0.5, white, 0, 0.11, -0.2); cz(0.085, 0.1, 0.1, chrome, 0, 0.11, -0.48); b(0.03, 0.09, 0.035, dark, 0, 0.0, -0.36); for (const z of [-0.05, -0.2, -0.35]) ring(0.078, 0.006, glow(0xff8a3a, 3), 0, 0.11, z);
+      mesh(GEO.sphere, foil, 0, 0.11, -0.5, 0.07, 0.06, 0.085, tool); mesh(GEO.sphere, spudM, 0, 0.125, -0.5, 0.045, 0.05, 0.06, tool); mesh(GEO.cyl, org, 0, 0.02, -0.14, 0.07, 0.08, 0.07, tool);
+    }
+    if (w === 'chipgun') { // chip gatling: six barrels fed from a tube of crisps
+      hold(R, 0, 0, 0); lhand(-0.005, 0.0, -0.44); stock();
+      b(0.09, 0.12, 0.4, metal, 0, 0.1, -0.1); b(0.03, 0.09, 0.035, dark, 0, 0.0, -0.44); for (let k = 0; k < 6; k++) cz(0.012, 0.012, 0.5, steel, Math.cos(k / 6 * 6.283) * 0.03, 0.1 + Math.sin(k / 6 * 6.283) * 0.03, -0.55);
+      for (const z of [-0.36, -0.56, -0.78]) cz(0.05, 0.05, 0.02, chrome, 0, 0.1, z); const can = mesh(GEO.cyl, red, -0.1, 0.06, -0.12, 0.05, 0.2, 0.05, tool); can.rotation.x = Math.PI / 2; mesh(GEO.cyl, foil, -0.1, 0.06, -0.225, 0.052, 0.012, 0.052, tool).rotation.x = Math.PI / 2;
+      b(0.03, 0.02, 0.3, dark, 0, 0.17, -0.1); b(0.094, 0.01, 0.26, glow(0xffa53d, 3), 0, 0.125, -0.12);
+    }
+    if (w === 'starch') { // starch laser: white shell, three emitter rails, a hot orange core
+      hold(R, 0, 0, 0); lhand(-0.005, 0.02, -0.34); stock();
+      b(0.075, 0.095, 0.4, white, 0, 0.09, -0.12); b(0.03, 0.09, 0.035, dark, 0, 0.01, -0.34); b(0.08, 0.02, 0.3, org, 0, 0.145, -0.12);
+      for (const [x, y] of [[-0.03, 0.06], [0.03, 0.06], [0, 0.13]]) b(0.012, 0.012, 0.32, chrome, x, y, -0.46); mesh(GEO.sphere, glow(0xffb347, 5), 0, 0.09, -0.6, 0.024, 0.024, 0.024, tool); for (const z of [-0.36, -0.46, -0.56]) ring(0.045, 0.004, glow(0xffb347, 3), 0, 0.09, z);
+    }
+  }
   if (w === 'fists') { vm.add(L); R.rotation.set(0.3, 0.12, -0.35); L.position.set(-0.6, 0, 0.02); L.rotation.set(0.3, -0.12, 0.35); }
   if (w === 'fork') { // giant chrome fork
     hold(R, 0, 0, 0); tool.rotation.x = -0.75;
@@ -2757,7 +2900,7 @@ function updatePlayer(dt) {
     P.bladeBlood = Math.max(0, (P.bladeBlood || 0) - dt * 0.035); if (hands.bloodMat) hands.bloodMat.opacity = P.bladeBlood;
     if (P.bladeBlood > 0.15 && Math.random() < dt * 6 && hands.blade) { v1.set(0.03, rand(0.2, 0.9), 0); hands.blade.localToWorld(v1); drop(v1.x, v1.y, v1.z, rand(-0.3, 0.3), -0.5, rand(-0.3, 0.3), BLOOD(), 1.2, 0.035, 15, 1); }   // it drips
     slashFx.visible = slashFx.material.opacity > 0.02; slashFx.material.opacity = Math.max(0, slashFx.material.opacity - dt * 4.5);
-  } else if (W.id === 'fork') { // a straight stab: the fork levels out and drives forward, then pulls back (it sticks for a moment when it lands)
+  } else if (W.stab) { // a straight stab: the fork levels out and drives forward, then pulls back (it sticks for a moment when it lands)
     P.stuck = Math.max(0, (P.stuck || 0) - dt); const th = P.stuck > 0 ? 1.15 : Math.pow(k, 0.6);
     vm.position.set(0.3 - th * 0.2 + sw2, -0.33 + sw + th * 0.1, -0.5 - th * 0.42 + (P.stuck > 0 ? rand(-0.006, 0.006) : 0)); vm.rotation.set(-th * 0.78, th * 0.1, 0);
   } else if (melee) {
@@ -2799,7 +2942,7 @@ function updateJunk(dt) {
     if (p.y < gy) { p.y = gy; j.vy = -j.vy * 0.3; j.vx *= 0.5; j.vz *= 0.5; if (Math.abs(j.vy) < 1) { j.rest = true; j.g.rotation.set(Math.PI / 2, 0, rand(6.28)); } }
   }
 }
-const RECOIL = { pistol: 0.011, smg: 0.005, shotgun: 0.028, rifle: 0.034, meatball: 0.026, mg: 0.006, laser: 0.0012 };   // just a little kick
+const RECOIL = { spudgun: 0.014, totsmg: 0.005, hash: 0.028, fryrifle: 0.034, baked: 0.026, chipgun: 0.006, starch: 0.0012, pistol: 0.011, smg: 0.005, shotgun: 0.028, rifle: 0.034, meatball: 0.026, mg: 0.006, laser: 0.0012 };   // just a little kick
 const CHAR = new T.Color(0x0c0806);
 function cook(o, mat, amt, x, y, z) { // scorch a sausage (alive or dead) toward black
   o.cook = Math.min(1, (o.cook || 0) + amt); if (!o.raw) o.raw = mat.color.clone();
@@ -2866,7 +3009,7 @@ function updateFire(dt) {
   if (W.kind === 'melee') {
     const hits = coneDogs(W.range, W.arc).slice(0, W.multi);
     if (W.slice) { P.slashT = 0.3; P.slashDir = P.side; slashFx.material.opacity = 0.95; slashFx.scale.x = P.side; slashFx.rotation.z = rand(-0.3, 0.3) + P.side * 0.12; SFX.slash(); slicing = true; }
-    if (hits.length) { if (W.slice) { SFX.cut(); for (const h of hits) slashHit(h.d, dmg); } else if (W.id === 'fork') for (const h of hits) forkHit(h.d, dmg); else { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } } }
+    if (hits.length) { if (W.slice) { SFX.cut(); for (const h of hits) slashHit(h.d, dmg); } else if (W.stab) for (const h of hits) forkHit(h.d, dmg); else { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } } }
     else if (W.slice) { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { if (!c.half && !c.gold && !c.silver && c.shred === undefined && (c.cuts = (c.cuts || 0) + 1) >= cutsNeeded()) sliceCorpse(c); else { SFX.cut(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } } }
     else { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { SFX.punch(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } else SFX.swing(); }
     slicing = false;
@@ -2923,7 +3066,7 @@ function rayDogsAll(ox, oy, oz, dx, dy, dz, range, assist) { // every hot dog al
   return out.sort((a, b) => a.t - b.t);
 }
 /* ---------- sauce shots: actual flying globs that arc, drip and splat where they land ---------- */
-const GLOB_MAX = 110, GLOB = { pistol: [62, 0.085, 0], smg: [62, 0.065, 0], shotgun: [48, 0.06, 0], rifle: [115, 0.1, 5] };
+const GLOB_MAX = 110, GLOB = { pistol: [62, 0.085, 0], smg: [62, 0.065, 0], shotgun: [48, 0.06, 0], rifle: [115, 0.1, 5], spudgun: [58, 0.11, 0], totsmg: [62, 0.075, 0], hash: [48, 0.07, 0], fryrifle: [115, 0.09, 5] };
 const globMesh = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), glossy(0xffffff), GLOB_MAX);
 globMesh.frustumCulled = false; globMesh.count = 0; scene.add(globMesh);
 for (let i = 0; i < GLOB_MAX; i++) globMesh.setColorAt(i, WHITE);
@@ -3144,7 +3287,7 @@ BRANCHES.splice(BRANCHES.findIndex(x => x.key === 'free'), 1);   // freedom is n
 { const b = BRANCHES.find(x => x.key === 'vac'); b.title = 'Sucker Gun'; b.nodes.forEach(n => { n.desc = 'Suck from farther, hold more'; });
   BRANCHES.find(x => x.key === 'throw').nodes.forEach(n => { n.name = n.name.replace('Throw', 'Blast'); n.desc = 'Shoot hot dogs & cans out farther and faster'; });
   BRANCHES.find(x => x.key === 'throw').title = 'Blast Power'; }
-const WBOX = { katana: ['KATANA', 'katana'], fists: ['FISTS', 'hand'], fork: ['FORK', 'fork'], pan: ['PAN', 'pan'], pistol: ['KETCHUP', 'bottle'], smg: ['SRIRACHA', 'bottle'], shotgun: ['MUSTARD', 'bottle'], rifle: ['RELISH', 'bottle'], flame: ['FLAME', 'flame'], meatball: ['MEATBALL', 'ball'], mg: ['MACHINE', 'gun'], laser: ['LASER', 'beam'] };
+const WBOX = { masher: ['HAMMER', 'pan'], peeler: ['PEELER', 'fork'], spade: ['SHOVEL', 'pan'], spudgun: ['POTATO', 'gun'], totsmg: ['TOTS', 'gun'], hash: ['HASH', 'gun'], fryrifle: ['FRIES', 'gun'], oil: ['OIL', 'flame'], baked: ['BAKED', 'ball'], chipgun: ['CHIPS', 'gun'], starch: ['STARCH', 'beam'], katana: ['KATANA', 'katana'], fists: ['FISTS', 'hand'], fork: ['FORK', 'fork'], pan: ['PAN', 'pan'], pistol: ['KETCHUP', 'bottle'], smg: ['SRIRACHA', 'bottle'], shotgun: ['MUSTARD', 'bottle'], rifle: ['RELISH', 'bottle'], flame: ['FLAME', 'flame'], meatball: ['MEATBALL', 'ball'], mg: ['MACHINE', 'gun'], laser: ['LASER', 'beam'] };
 function wpic(id, c) { // a little side-on picture of each weapon for the weapon bar
   const M = '#a9b8cb', D = '#2a3446', K = '#10151d', r = (x, y, w, h, f, rx = 0, ex = '') => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="' + f + '" ' + ex + '/>';
   const bottle = (x, y, w, h) => r(x, y, w, h, c, 2.5) + r(x + 2, y + 1.6, w - 5, h - 3.2, '#fff', 0, 'opacity=".85"') + r(x + w, y + h / 2 - 1.3, 3.5, 2.6, '#eee') + r(x + w + 3.5, y + h / 2 - 0.6, 2, 1.2, c);
@@ -3164,6 +3307,20 @@ function wpic(id, c) { // a little side-on picture of each weapon for the weapon
     katana: r(3, 10.6, 11, 2.8, K, 1.4) + r(4.5, 10.6, 1.2, 2.8, '#b01818') + r(7.5, 10.6, 1.2, 2.8, '#b01818') + r(10.5, 10.6, 1.2, 2.8, '#b01818') + r(13.6, 7.6, 1.8, 8.8, '#c8a24a', 0.6) + '<path d="M15.4 10.3h25l5 1.9-5 1.2h-25z" fill="#e3eaf2"/><path d="M15.4 12.3h28" stroke="#8a96a8" stroke-width=".5"/>',
     sucker: r(4, 9, 24, 6.5, D, 2) + '<path d="M28 9l14-6v18l-14-6z" fill="' + M + '"/>' + r(11, 1.5, 9, 7.5, '#bfe6ff', 2, 'opacity=".6"') + r(9, 9, 1.4, 6.5, c) + r(15, 9, 1.4, 6.5, c) + r(21, 9, 1.4, 6.5, c) + grip(6, 15),
   };
+  const T_ = '#c9a56b', W_ = '#f2f2ee', O_ = '#ff7a1a', Y_ = '#f2c84a', spud = (cx, cy, rx, ry) => '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + T_ + '"/>';
+  Object.assign(P_, {
+    masher: r(2, 10.8, 26, 2.6, '#8a5a2e', 1.3) + r(27, 4, 12, 16, M, 2) + r(39, 5, 2, 14, D) + r(25, 5, 2, 14, D),
+    peeler: r(2, 9.6, 16, 5, O_, 2.4) + r(18, 8, 24, 1.6, M, 0.8) + r(18, 14.4, 24, 1.6, M, 0.8) + r(22, 10.8, 18, 2.4, '#e3eaf2', 1) + r(41, 8, 2, 8, M, 1),
+    spade: r(2, 10.8, 24, 2.6, '#8a5a2e', 1.3) + r(1, 8, 3, 8, K, 1) + '<path d="M26 5h12l7 7-7 7H26z" fill="' + M + '"/>',
+    spudgun: r(10, 8.5, 26, 6, W_, 3) + r(4, 7, 9, 9, O_, 3) + grip(8, 15) + spud(39, 11.5, 5, 3.6),
+    totsmg: r(3, 9, 25, 6, M, 1) + grip(7, 14.5) + r(12, 2.5, 10, 7, O_, 2) + r(28, 10.5, 12, 3, D, 1) + r(41, 10.2, 4, 3.6, T_, 1.5),
+    hash: r(2, 9.5, 14, 5.5, D, 1) + r(16, 8, 20, 7, M, 1) + r(36, 7, 3, 9, K, 1) + r(19, 15.4, 9, 2.6, K, 1) + grip(6, 14.5) + r(40, 9, 6, 5, T_, 1),
+    fryrifle: r(2, 10.5, 14, 4.5, D, 1) + r(16, 11.5, 22, 2, M) + r(8, 5.5, 13, 3.4, K, 1.7) + grip(6, 14.5) + r(20, 4, 7, 7.5, '#d8261c', 1) + r(21, 1.5, 1.4, 4, Y_) + r(23.3, 1, 1.4, 4, Y_) + r(25.4, 2, 1.4, 3, Y_) + r(39, 11, 8, 1.6, Y_),
+    oil: r(4, 9, 22, 4.5, M, 1) + r(9, 14, 13, 6, '#f0b93a', 3) + grip(5, 13) + r(26, 9.7, 6, 3, K) + '<path d="M32 11.2c5-6 9-3 14 0-5 3-9 6-14 0z" fill="#f7d267"/>',
+    baked: r(6, 6.5, 26, 11, D, 4) + r(8, 8, 22, 2, M, 1) + grip(10, 17) + r(32, 7.5, 3, 9, M, 1) + '<ellipse cx="40.5" cy="12" rx="5.5" ry="4.4" fill="#c8ccd0"/><ellipse cx="40.5" cy="11" rx="3" ry="1.2" fill="' + T_ + '"/>',
+    chipgun: r(3, 6.5, 23, 9.5, D, 1.5) + r(26, 8, 17, 1.6, M) + r(26, 11.2, 17, 1.6, M) + r(26, 14.4, 17, 1.6, M) + r(40, 7, 3.5, 10, K, 1) + r(8, 15, 8, 8, '#d8261c', 2) + r(5, 4.5, 14, 2, K),
+    starch: r(3, 7.5, 19, 9, W_, 2) + grip(6, 16) + r(22, 8.5, 14, 7, D, 3) + r(33, 10.8, 13, 2.4, c, 1.2) + '<circle cx="35" cy="12" r="2.4" fill="' + O_ + '"/>',
+  });
   return '<svg class="pic" viewBox="0 0 48 24">' + (P_[id] || '') + '</svg>';
 }
 let msgTimer = 0;
@@ -3235,7 +3392,7 @@ function renderTree() {
       d.innerHTML = '<i class="jt"></i><b></b><small></small><span></span>';
       d.children[1].textContent = n.name; d.children[2].textContent = LX(n.desc); d.children[3].textContent = i < lvl ? 'OWNED' : '$' + fmt(n.cost);
       d.onclick = () => buy(b, i);
-      if (b.key === 'weapon' && i === 2) { // the katana branches off the side of the ketchup pistol
+      if (!FRY && b.key === 'weapon' && i === 2) { // the katana branches off the side of the ketchup pistol
         const row = document.createElement('div'), k = document.createElement('button'), ks = U.katana ? 'bought' : lvl >= 3 ? (G.money >= KATANA_COST ? 'avail' : 'poor') : 'locked';
         row.className = 'fork'; k.className = 'node side ' + ks + (treeGrow === 'katana' ? ' grow' : ''); k.innerHTML = '<b>Katana</b><small>Optional. A few cuts slice a hot dog in half. Fewer with Damage upgrades.</small><span></span>'; k.lastChild.textContent = U.katana ? 'OWNED' : '$' + fmt(KATANA_COST);
         k.onclick = buyKatana; row.appendChild(d); row.appendChild(k); col.appendChild(row);
@@ -4086,7 +4243,7 @@ function animateWorld(now, dt) {
   if (beltLv()) BELT.tex.offset.y += dt * BELT.spd[beltLv()] / 1.4;
   { const hot = Math.min(1, SHRED.hot * 1.5), busy = SHRED.hot > 0 || paste.length > 0; SHRED.kick = Math.max(0, SHRED.kick - dt * 3);   // the grinder, the pump and the canner
     if (FRY) { // the oil shivers and spits; the ram slams forward and fries squeeze out of the grid when a potato lands in the crusher
-      anim.pitBlood.position.y = -0.34 + Math.sin(t * 2.1) * 0.012; anim.press.position.z = 17.12 + Math.min(1, SHRED.kick * 1.6) * 1.0; anim.fryOut.scale.z = Math.max(0.01, Math.min(1, SHRED.kick * 1.4) * 0.5);
+      anim.pitBlood.position.y = -0.34 + Math.sin(t * 2.1) * 0.012; anim.press.position.z = -0.4 + Math.min(1, SHRED.kick * 1.6) * 1.0; anim.fbeltTex.offset.y -= dt * FBELT.spd / 1.4; anim.fryOut.scale.z = Math.max(0.01, Math.min(1, SHRED.kick * 1.4) * 0.5);
       if (Math.random() < dt * 5) drop(PIT.x + rand(-1.7, 1.7), -0.3, PIT.z + rand(-1.7, 1.7), 0, rand(0.5, 1.4), 0, 0xf7d267, 0.35, rand(0.02, 0.04), 12, 0);
       if (Math.random() < dt * 1.5) drop(PIT.x + rand(-1.5, 1.5), 0, PIT.z + rand(-1.5, 1.5), 0, rand(0.5, 1.1), 0, 0xe6e2da, 1.6, rand(0.08, 0.15), -0.5, 0);
     } else { SHRED.blood = Math.max(0, SHRED.blood - dt * 0.012); const b = SHRED.blood; anim.pitBlood.visible = b > 0.02; anim.pitBlood.position.y = -1.86 + b * 0.75; anim.pitBlood.scale.setScalar(1 + b * 0.06); anim.rollMat.color.setRGB(1, 1 - b * 0.8, 1 - b * 0.82); anim.rollMat.roughness = 0.16 - b * 0.08; }   // blood pools in the pit and coats the teeth, then slowly drains
@@ -4094,6 +4251,7 @@ function animateWorld(now, dt) {
     anim.canLight.material.color.setRGB(0.17 + SHRED.kick * 2, 1 + SHRED.kick, 0.53 + SHRED.kick * 2); updatePaste(dt);
     if (busy && !FRY && Math.random() < dt * 9) drop(PIT.x + rand(-1.6, 1.6), -0.3, PIT.z + rand(-0.8, 0.8), 0, rand(0.6, 1.6), 0, 0x5a1014, 1.1, rand(0.05, 0.1), -0.6, 0); }   // a red mist hanging over the pit
   for (const p of anim.puffs || []) { p.m.position.x = p.x + Math.sin(t * 0.13 + p.ph) * 1.6; p.m.position.y = p.y + Math.sin(t * 0.21 + p.ph * 2) * 0.3; }
+  if (anim.giants) { for (const g of anim.giants) { const b = Math.sin(t * g.spd + g.ph); g.B.scale.set(1 + b * 0.022, 1 + b * 0.035, 1 + b * 0.03); } const fl = 3.6 + Math.sin(t * 2.3) * 0.9 + (Math.random() < 0.02 ? -2 : 0); for (const e of anim.giantEyes) e.material.color.setRGB(fl, fl * 0.07, fl * 0.03); }   // slow breathing; the eyes smoulder
   for (const f of anim.fans) f.rotation.z = t * 3; anim.mist.forEach((m, i) => { m.offset.x = t * 0.012 * (i ? -1 : 1); m.offset.y = t * 0.006; });
   dust.position.y = Math.sin(t * 0.13) * 0.6; dust.rotation.y = Math.sin(t * 0.021) * 0.06; matFinal.uniforms.time.value = t % 17;
   for (const s of anim.bob) s.m.position.y = s.y + Math.sin(t * 0.8 + s.ph) * 0.12;
