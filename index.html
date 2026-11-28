@@ -118,15 +118,48 @@ body.sucker #btnBlast,body.has-dash #btnDash,body.has-bomb #btnBomb{display:flex
 #frenzy span{font-size:clamp(9px,2.1vmin,13px);letter-spacing:2px;color:#ffe9c8}
 #frenzy i{display:block;width:150px;height:5px;margin:5px auto 0;background:#fff3;border-radius:3px;overflow:hidden}
 #frenzy u{display:block;height:100%;background:var(--c)}
-#cards{background:rgba(12,6,2,.88);padding:16px}
-#cardRow{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-.rcard{width:min(220px,28vw);min-height:min(220px,46vh);border:2px solid var(--line);border-radius:14px;background:linear-gradient(#2e1a09,#150b04);color:#fff;padding:16px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:9px;transition:transform .12s,box-shadow .12s,border-color .12s}
-.rcard:hover{transform:translateY(-6px) scale(1.03);border-color:#fff;box-shadow:0 0 22px var(--c)}
-.rcard svg.ic{width:48px;height:48px;color:var(--c)}
-.rcard b{font-family:Orbitron,sans-serif;font-size:clamp(12px,2.6vmin,17px);letter-spacing:1px;color:#ffd27a}
-.rcard small{font-size:clamp(11px,2.3vmin,14.5px);color:#f0dcc4;line-height:1.3}
-.rcard em{margin-top:auto;font-style:normal;font-size:11px;color:#ffb04d;letter-spacing:1px}
-body.fry #branches{flex-wrap:wrap;width:auto;max-width:1500px;justify-content:center;row-gap:30px;border-top:none;box-shadow:none}
+#cards{background:radial-gradient(ellipse at center,rgba(40,20,6,.72),rgba(8,4,1,.93));padding:16px}
+#cards h2{font-size:clamp(13px,2.4vmin,19px);letter-spacing:8px;margin:0 0 4px}
+#cards p{font-family:Orbitron,sans-serif;font-size:clamp(8px,1.5vmin,10.5px);letter-spacing:3px;color:#c9a57a;margin:0}
+#cardRow{display:flex;gap:clamp(8px,2vw,20px);justify-content:center;margin-top:18px}
+.rcard{--k:#ffb04d;position:relative;width:min(172px,27vw);aspect-ratio:5/7;max-height:62vh;border-radius:12px;border:1.5px solid var(--k);background:linear-gradient(160deg,#2b1a0c,#0f0703 60%,#1c0f05);color:#fff;padding:0 9px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;box-shadow:0 0 0 3px #0a0502,0 0 0 4px color-mix(in srgb,var(--k) 45%,transparent),0 10px 26px #000a;animation:deal .45s cubic-bezier(.2,.9,.3,1.2) backwards;transition:transform .14s,box-shadow .14s}
+@keyframes deal{from{transform:translateY(90vh) rotate(18deg) scale(.7);opacity:0}}
+.rcard:hover{transform:translateY(-8px) rotate(-1.5deg) scale(1.04);box-shadow:0 0 0 3px #0a0502,0 0 0 4px var(--k),0 0 26px var(--k)}
+.rcard u{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.14) 48%,transparent 60%);background-size:250% 100%;animation:sheen 2.6s linear infinite;pointer-events:none}
+@keyframes sheen{from{background-position:130% 0}to{background-position:-130% 0}}
+.rcard s{position:absolute;left:7px;top:7px;color:var(--k);text-decoration:none;opacity:.85}.rcard s svg.ic{width:15px;height:15px}
+.rcard s.br{left:auto;top:auto;right:7px;bottom:7px;transform:rotate(180deg)}
+.rcard i{flex:none;width:clamp(44px,9vmin,66px);height:clamp(44px,9vmin,66px);border-radius:50%;border:1.5px solid var(--k);display:grid;place-items:center;background:radial-gradient(circle,color-mix(in srgb,var(--k) 28%,transparent),transparent 70%);box-shadow:inset 0 0 12px color-mix(in srgb,var(--k) 40%,transparent)}
+.rcard i svg.ic{width:58%;height:58%;color:var(--k)}
+.rcard b{font-family:Orbitron,sans-serif;font-size:clamp(9px,1.9vmin,12.5px);letter-spacing:2px;text-transform:uppercase;color:var(--k)}
+.rcard small{font-size:clamp(9.5px,1.9vmin,12px);color:#e8d6bf;line-height:1.25}
+.rcard em{font-family:Orbitron,sans-serif;font-style:normal;font-size:clamp(7px,1.3vmin,8.5px);letter-spacing:2px;color:#a88c6c}
+.rcard.take{animation:none;transition:transform .6s cubic-bezier(.5,-.3,.6,1),opacity .6s;z-index:5;opacity:.9}
+.rcard.drop{animation:none;transition:transform .4s ease-in,opacity .35s;transform:translateY(60vh) rotate(-14deg);opacity:0}
+#deckList{margin-top:16px;font-family:Orbitron,sans-serif;font-size:clamp(7px,1.3vmin,9px);letter-spacing:2px;color:#8f7658;max-width:760px;line-height:1.7}
+#deck{font-family:Orbitron,sans-serif;font-size:.62em;letter-spacing:2px;color:#ffd27a;margin-top:2px}
+#deck .dk{display:inline-block;position:relative;width:15px;height:13px;vertical-align:-2px;margin-right:4px}
+#deck .dk i{position:absolute;left:0;top:0;width:9px;height:12px;border:1px solid #ffd27a;border-radius:2px;background:#2b1a0c}
+#deck .dk i:nth-child(2){left:3px;top:.5px;transform:rotate(8deg)}#deck .dk i:nth-child(3){left:6px;top:1px;transform:rotate(16deg)}
+#deck.bump{animation:bump .5s}@keyframes bump{30%{transform:scale(1.5);color:#fff}}
+body.fry #root{display:none}
+#branches.ftree{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;width:min(1080px,calc(100vw - 24px));margin:12px auto 20px;border:none;box-shadow:none;align-items:start}
+.fsec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px 4px;text-align:left}
+.fsec.wide{grid-column:1/-1}
+.fsec h3{font-family:Orbitron,sans-serif;font-size:10.5px;letter-spacing:4px;color:var(--c);margin:0 0 6px;font-weight:800}
+.frow{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #ffffff14}
+.frow>svg.ic{width:22px;height:22px;color:var(--c)}
+.frow b{font-size:13.5px;font-weight:700;margin-right:8px}
+.frow small{display:block;color:#cdb8a0;font-size:11.5px;line-height:1.25;margin-top:1px}
+.pips{white-space:nowrap}.pips i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:2px;background:#ffffff22}.pips i.on{background:var(--c);box-shadow:0 0 5px var(--c)}
+.fbuy{min-width:82px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#ffffff0d;color:#fff;font-family:Orbitron,sans-serif;font-weight:800;font-size:11.5px;cursor:pointer}
+.fbuy.avail{background:linear-gradient(#ffb04d,#ff7a1a);color:#1a0d04;border-color:#fff;box-shadow:0 0 12px var(--c)}
+.fbuy.poor{color:#ff9aa8;opacity:.75}.fbuy.max{color:var(--c);border-color:transparent;background:none;cursor:default}
+.frow.grow{animation:grow .45s ease-out}
+.wstrip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+.wt{flex:0 0 78px;text-align:center;border:1px solid #ffffff1c;border-radius:8px;padding:5px 2px 4px;opacity:.32;font-size:9.5px;line-height:1.1;color:#cdb8a0}
+.wt svg.pic{width:52px;height:26px;display:block;margin:0 auto 2px}
+.wt.own{opacity:1;border-color:var(--line);background:#ffffff0d;color:#fff}.wt.next{opacity:.8;border-style:dashed;border-color:var(--c)}
 #cine{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
 body.cine #cine{opacity:1}
 #cine .lb{position:absolute;left:0;right:0;height:13%;background:#000}
@@ -328,6 +361,7 @@ body.cine #prompt{opacity:0}
       <div id="ammoTxt"></div>
       <div><svg class="ic"><use href="#i-can"/></svg> <span id="cansTxt"></span></div>
       <div id="abilTxt"></div>
+      <div id="deck" class="hidden"><span class="dk"><i></i><i></i><i></i></span><span id="deckN"></span></div>
       <div id="sysBtns">
         <button id="btnFull" class="hidden"><svg class="ic"><use href="#i-full"/></svg></button>
         <button id="btnRestart" title="Restart wave"><svg class="ic"><use href="#i-reload"/></svg></button>
@@ -387,10 +421,10 @@ body.cine #prompt{opacity:0}
     <button id="btnRestart2" class="btn big">Restart wave</button>
     <button id="btnOwner">OWNER'S PANEL</button>
     <p id="pauseTip">Click to jump back in</p>
-    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 31</p>
+    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 32</p>
   </div>
 
-  <div id="cards" class="overlay hidden"><h2>PICK A RECIPE CARD</h2><p>Stage cleared. Take one. It is free, it stacks, and you keep it.</p><div id="cardRow"></div></div>
+  <div id="cards" class="overlay hidden"><h2>RECIPE CARD</h2><p>CHOOSE ONE · IT STACKS · IT IS YOURS TO KEEP</p><div id="cardRow"></div><div id="deckList"></div></div>
 
   <div id="tree" class="overlay hidden">
     <div id="diamonds"></div>
@@ -461,6 +495,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=31"></script>
+<script src="game.js?v=32"></script>
 </body>
 </html>
