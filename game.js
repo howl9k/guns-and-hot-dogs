@@ -1406,7 +1406,8 @@ function gouge(body, tint, hx, hy, hz, pow) { // carve a crater out of a sausage
   const tr = Math.max(0.03, tint.r), tg = Math.max(0.03, tint.g), tb = Math.max(0.03, tint.b);
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), dist = Math.hypot(x - cx, y - cy, z - cz);
-    if (dist >= R) { // blood running down from the wound
+    if (dist >= R) { // a blotchy splat of blood around the wound, and blood running down from it
+      if (dist < R * 2.7) { const nz = Math.sin(x * 61.3 + y * 47.7 + z * 83.1 + cx * 31) + Math.sin(x * 23.1 - y * 71.3 + cz * 17), k3 = (1 - (dist - R) / (R * 1.7)) * (nz > -0.2 ? 0.9 : 0.2); col.setXYZ(i, lerp(col.getX(i), 0.3 / tr, k3), lerp(col.getY(i), 0.015 / tg, k3), lerp(col.getZ(i), 0.02 / tb, k3)); }
       if (y < cy && cy - y < 0.5) { const hd = Math.hypot(x - cx, z - cz); if (hd < 0.08) { const k2 = 0.75 * (1 - (cy - y) / 0.5) * (1 - hd / 0.08); col.setXYZ(i, lerp(col.getX(i), 0.3 / tr, k2), lerp(col.getY(i), 0.02 / tg, k2), lerp(col.getZ(i), 0.02 / tb, k2)); } }
       continue;
     }
@@ -1418,6 +1419,19 @@ function gouge(body, tint, hx, hy, hz, pow) { // carve a crater out of a sausage
   }
   pos.needsUpdate = true; col.needsUpdate = true; geo.computeVertexNormals();
   return { x: cx, y: cy, z: cz };
+}
+function bloodStain(body, tint, n) { // spatter big blood patches across a body
+  if (!body.userData.own) { body.geometry = GEO.body.clone(); body.userData.own = true; }
+  const pos = body.geometry.attributes.position, col = body.geometry.attributes.color, tr = Math.max(0.03, tint.r), tg = Math.max(0.03, tint.g), tb = Math.max(0.03, tint.b);
+  for (let q = 0; q < n; q++) {
+    const a = rand(6.28), cx = Math.sin(a) * 0.3, cy = rand(-0.6, 0.6), cz = Math.cos(a) * 0.3, R = rand(0.16, 0.3), ph = rand(6.28);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), dist = Math.hypot(x - cx, (y - cy) * 0.7, z - cz); if (dist >= R) continue;
+      const nz = Math.sin(x * 53 + y * 41 + ph) + Math.sin(z * 67 - y * 29 + ph * 2), k = Math.min(1, (1 - dist / R) * 1.8) * (nz > -0.5 ? 0.92 : 0.25);
+      col.setXYZ(i, lerp(col.getX(i), 0.28 / tr, k), lerp(col.getY(i), 0.012 / tg, k), lerp(col.getZ(i), 0.018 / tb, k));
+    }
+  }
+  col.needsUpdate = true;
 }
 function juice(x, y, z, ux, uz, n) { // greasy juice squirting out
   for (let k = 0; k < n; k++) drop(x, y, z, ux * rand(0, 4) + rand(-2, 2), rand(1, 4.5), uz * rand(0, 4) + rand(-2, 2), k % 3 ? 0xe8b070 : 0xb00a12, 1.1, rand(0.025, 0.05), 15, 0.5);
@@ -1433,7 +1447,7 @@ function hitCorpse(c, hx, hy, hz, ux, uz) { // bodies on the floor can be shot u
   if (G.time - (c.lastW || -1) > 0.09) { c.lastW = G.time; gouge(c.g.children[0], c.mat.color, hx, hy, hz, hitPow); }
   juice(hx, hy, hz, ux, uz, 3 + Math.round(hitPow * 4)); chunk(hx, hy, hz, c.col, 1 + Math.round(hitPow * 2), 3, Math.min(1.2, c.sc));
   if (Math.random() < 0.4) splat(c.x + ux * rand(0.5, 1.6), c.y, c.z + uz * rand(0.5, 1.6), rand(0.5, 1), c.gold ? 0xd9a400 : 0xb00a12, false, Math.atan2(ux, uz), rand(1.5, 2.5));
-  c.rest = false; c.thrown = false; c.vx += ux * 2.5; c.vz += uz * 2.5; c.vy = Math.max(c.vy, 2.2 + hitPow * 2); c.wx = rand(-8, 8); c.wz = rand(-5, 5);
+  c.anim = null; c.rest = false; c.thrown = false; c.vx += ux * 2.5; c.vz += uz * 2.5; c.vy = Math.max(c.vy, 2.2 + hitPow * 2); c.wx = rand(-8, 8); c.wz = rand(-5, 5);
 }
 function rayCorpse(ox, oy, oz, dx, dy, dz, range) {
   let best = null, bt = range;
@@ -1460,12 +1474,46 @@ function freeCorpse(c) { scene.remove(c.g); c.g.traverse(o => { if (o.userData.o
 function shredValue(c) { SHRED.queue.push({ t: 0.35 + rand(0.3), val: c.val, gold: c.gold }); }
 function addCorpse(c) { if (corpses.length >= CORPSE_MAX) { const o = corpses.shift(); shredValue(o); freeCorpse(o); } scene.add(c.g); corpses.push(c); }   // too many bodies: the cleaning bots take the oldest
 function makeCorpse(g, mat, x, y, z, vx, vy, vz, sc, col, val, gold, ry) {
+  g.rotation.order = 'YXZ';
   return { g, mat, x, y, z, vx, vy, vz, sc, col, val, gold, rest: false, noGrab: 0.25, thrown: false, rx: rand(-0.4, 0.4), ry, rz: rand(-0.4, 0.4), wx: rand(4, 9) * (Math.random() < 0.5 ? -1 : 1), wz: rand(-4, 4), jig: 0 };
 }
 function spawnCorpse(x, y, z, vx, vy, vz, sc, color, val, gold) { // a fresh body; the golden ones come out of bosses
   const g = new T.Group(), mat = gold ? glossy(0xffc21a, { emissive: new T.Color(0x4a3200) }) : sausageMat(color);
   const b = new T.Mesh(GEO.body, mat); b.castShadow = true; g.add(b, new T.Mesh(FACE.dead, faceMat));
   addCorpse(makeCorpse(g, mat, x, y, z, vx, vy, vz, sc, gold ? 0xffc21a : color, val, gold, rand(6.28)));
+}
+const D90 = Math.PI / 2, POSE = {}; let deathN = Math.floor(Math.random() * 17);
+const landE = e => e < 0.82 ? Math.pow(e / 0.82, 2) : 1 - Math.sin((e - 0.82) / 0.18 * Math.PI) * 0.07, arcE = e => Math.sin(Math.PI * clamp(e, 0, 1)), part = (e, a, b) => clamp((e - a) / (b - a), 0, 1);
+const DEATHS = [ // [seconds, pose(e 0..1, o)]: rx pitches toward the player, rz tips sideways, ry spins, hop lifts, sq squashes, fwd/side slide
+  [0.7, (e, o) => { o.rx = landE(e) * D90; }],                                                                                         // face-plant
+  [0.75, (e, o) => { o.rx = -landE(e) * D90; }],                                                                                       // flat on its back
+  [0.7, (e, o) => { o.rz = landE(e) * D90; }],                                                                                         // timber, left
+  [0.7, (e, o) => { o.rz = -landE(e) * D90; }],                                                                                        // timber, right
+  [1.2, (e, o) => { o.ry = (1 - Math.pow(1 - Math.min(1, e / 0.65), 2)) * 12.566; o.rz = landE(part(e, 0.5, 1)) * D90 * o.s; }],       // spins like a top, then drops
+  [1.2, (e, o) => { const a = Math.min(1, e / 0.5); o.fwd = -0.9 * smooth(a); o.rx = -0.25 * Math.sin(a * 9.4) * (1 - a) - 0.12 * a + landE(part(e, 0.5, 1)) * (D90 + 0.12); }],   // staggers back, then pitches forward
+  [0.8, (e, o) => { o.hop = arcE(e) * 0.9; o.rx = -smooth(e * 1.15) * D90; o.fwd = -1.6 * e; }],                                       // knocked clean off its feet
+  [0.95, (e, o) => { o.hop = arcE(e) * 1.5; o.rx = -smooth(e) * (D90 + 6.283); o.fwd = -1.3 * e; }],                                   // backflip
+  [0.95, (e, o) => { o.hop = arcE(e) * 1.4; o.rx = smooth(e) * (D90 + 6.283); o.fwd = 1.0 * e; }],                                     // front flip
+  [1.3, (e, o) => { o.sq = 1 - 0.5 * Math.sin(Math.min(1, e / 0.6) * D90) + 0.5 * part(e, 0.6, 1); o.rz = landE(part(e, 0.6, 1)) * D90 * o.s; }],   // deflates, then slumps over
+  [1.3, (e, o) => { const a = Math.min(1, e / 0.7); o.rz = Math.sin(a * 15) * a * 0.6 * (1 - part(e, 0.7, 0.8)) + landE(part(e, 0.7, 1)) * D90 * o.s; }],   // wobbles like a bowling pin
+  [1.0, (e, o) => { o.ry = e * e * 15; o.rx = landE(e) * D90; }],                                                                      // corkscrews into the floor
+  [1.1, (e, o) => { const a = part(e, 0, 0.35); o.hop = arcE(a) * 0.6; o.sq = 1 + 0.28 * arcE(a); o.rx = -landE(part(e, 0.35, 1)) * D90; }],   // jumps in shock, falls back stiff
+  [1.4, (e, o) => { const r = part(e, 0.5, 1); o.sq = 1 - 0.3 * arcE(part(e, 0, 0.25)); o.rz = landE(part(e, 0.2, 0.5)) * D90 * o.s; o.rx = smooth(r) * 6.283; o.side = -o.s * 1.8 * smooth(r); }],   // buckles, tips, and rolls away
+  [0.85, (e, o) => { o.ry = smooth(part(e, 0, 0.3)) * 0.8 * o.s; o.rx = landE(e) * D90; }],                                            // twists and falls diagonally
+  [1.3, (e, o) => { o.rx = e < 0.6 ? e / 0.6 * 0.35 : 0.35 + Math.pow((e - 0.6) / 0.4, 2) * (D90 - 0.35); }],                          // slow lean... then slam
+  [1.2, (e, o) => { const q = 1 - Math.pow(1 - e, 2); o.rz = landE(part(e, 0, 0.3)) * D90 * o.s; o.fwd = -2.2 * q; o.ry = q * 9.42; }], // swept off its feet, spinning across the floor
+];
+function animCorpse(c, dt) { // returns true once it has hit the floor
+  const A = c.anim, o = POSE; A.t += dt; const e = Math.min(1, A.t / A.dur);
+  o.rx = o.rz = o.ry = o.hop = o.fwd = o.side = 0; o.sq = 1; o.s = A.s; A.fn(e, o);
+  const ct = Math.abs(Math.cos(o.rx) * Math.cos(o.rz)), yaw = A.ry0 + o.ry, s0 = Math.sin(A.ry0), c0 = Math.cos(A.ry0), sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const tz = 0.45 * c.sc * Math.sin(clamp(o.rx, -D90, D90)) * Math.abs(Math.cos(o.rz)), tx = -0.45 * c.sc * Math.sin(clamp(o.rz, -D90, D90));   // the body pivots about its base
+  c.x = clamp(A.x0 + (s0 * o.fwd + c0 * o.side) * c.sc + sy * tz + cy * tx, -HX + 0.5, HX - 0.5); c.z = clamp(A.z0 + (c0 * o.fwd - s0 * o.side) * c.sc + cy * tz - sy * tx, -HZ + 0.5, HZ - 0.5);
+  c.y = A.gy + c.sc * (0.75 * ct * o.sq + 0.32 * Math.sqrt(1 - ct * ct)) + o.hop + A.off * Math.max(0, 1 - e * 4);
+  c.rx = o.rx; c.rz = o.rz; c.ry = yaw;
+  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(c.rx, c.ry, c.rz); c.g.scale.set(c.sc * (2 - o.sq > 1 ? Math.sqrt(1 / o.sq) : 1), c.sc * o.sq, c.sc * (2 - o.sq > 1 ? Math.sqrt(1 / o.sq) : 1));
+  if (Math.random() < dt * 9) drop(c.x + rand(-0.2, 0.2), c.y + rand(-0.2, 0.3), c.z + rand(-0.2, 0.2), rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), BLOOD(), 1.1, rand(0.03, 0.05), 15, 0.6);
+  return e >= 1;
 }
 function removeDog(d) { const i = dogs.indexOf(d); if (i >= 0) dogs.splice(i, 1); scene.remove(d.g); if (d.bar) { scene.remove(d.bar); if (G.state === 'play' && d.hp <= 0) showMsg(d.name + ' IS DOWN', 1.8); } }
 function killDog(d) {
@@ -1474,7 +1522,12 @@ function killDog(d) {
   bleed(d, 14, true); chunk(d.x, cy, d.z, d.def.color, 7, 5, Math.min(1.5, d.sc));
   const g = new T.Group(), body = d.body; d.g.remove(body); body.position.set(0, 0, 0); g.add(body, new T.Mesh(FACE.dead, faceMat)); d.mat.emissive.setRGB(0, 0, 0);
   const co = makeCorpse(g, d.mat, d.x, cy, d.z, dx / l * rand(3, 6) + rand(-1, 1), rand(4, 7), dz / l * rand(3, 6) + rand(-1, 1), Math.min(d.sc, 1.5), d.def.color, Math.max(1, Math.round(d.val * moneyMult())), false, d.g.rotation.y);
-  co.cook = d.cook; co.raw = d.raw; addCorpse(co);
+  co.cook = d.cook; co.raw = d.raw; bloodStain(body, d.mat.color, 2 + Math.floor(rand(3)));
+  if (d.state === 'walk') { // collapse in one of many ways (they cycle so no two in a row match)
+    const k = DEATHS[(deathN += 7) % DEATHS.length]; co.anim = { fn: k[1], dur: k[0] * rand(0.9, 1.15), t: 0, s: Math.random() < 0.5 ? 1 : -1, ry0: d.g.rotation.y, x0: d.x, z0: d.z, gy: d.y, off: d.off };
+    co.vx = co.vy = co.vz = 0; co.rx = co.rz = 0; co.ry = co.anim.ry0;
+  }
+  addCorpse(co);
 }
 /* ---------- boss death: slump, fall on its face, bleed out, sink, and a fountain of golden franks ---------- */
 const pools = [];
@@ -1540,6 +1593,17 @@ function updateCorpses(dt) {
     if (c.jig > 0) c.jig -= dt;
     if (c.pull > 0) { c.pull -= dt; c.ry = Math.atan2(c.vx, c.vz); c.rx = Math.PI / 2 + Math.sin(G.time * 40) * 0.2; c.rz = 0; }   // dragged nose-first toward the nozzle
     if (grabbing && suckToward(c, vr, P.carry.length < cap)) { scene.remove(c.g); P.carry.push({ k: 0, val: c.val, gold: c.gold, col: c.col, c }); SFX.pickup(); P.gulp = 1; corpses.splice(i, 1); continue; }
+    if (c.anim) { // still going down
+      if (c.pull > 0) c.anim = null;
+      else {
+        if (animCorpse(c, dt)) {
+          c.anim = null; if (shieldUp()) zonePush(c, 0.4); const g2 = groundAt(c.x, c.z, c.y + 0.3) + 0.32 * c.sc;
+          if (c.y - g2 > 0.5) { c.rest = false; c.wx = c.wz = 0; }   // it went over an edge: let it drop
+          else { c.y = g2; c.rest = true; c.jig = 0.45; SFX.splat(); splat(c.x, c.y, c.z, rand(1.7, 2.6) * c.sc, 0x4a0306, false, undefined, undefined, 5); splat(c.x + rand(-0.3, 0.3), c.y, c.z + rand(-0.3, 0.3), rand(0.7, 1.1) * c.sc, BLOOD()); for (let k = 0; k < 6; k++) drop(c.x, c.y, c.z, rand(-3, 3), rand(1, 3.5), rand(-3, 3), BLOOD(), 1, 0.04, 15, 0.6); }
+        }
+        continue;
+      }
+    }
     if (!c.rest) {
       c.vy -= 20 * dt;
       if (c.thrown) { // pulled toward the chipper's intake
@@ -1800,6 +1864,16 @@ const hands = { R: null, L: null, tool: null, bottle: null, Lx: 0, Ly: 0, Lz: 0,
 // the sucker gun: shown whenever you are sucking things up or carrying them
 const suckVM = new T.Group(); camera.add(suckVM); suckVM.visible = false;
 const suckDog = new T.Mesh(GEO.body, glossy(0xc9543a));
+const countCv = document.createElement('canvas'); countCv.width = 160; countCv.height = 104;
+const countTex = new T.CanvasTexture(countCv); countTex.colorSpace = T.SRGBColorSpace;
+const countMat = new T.MeshBasicMaterial({ map: countTex, fog: false }); countMat.color.setScalar(1.7);
+function drawCount(dogsIn, cansIn, full) { // the little screen on the sucker gun
+  const g = countCv.getContext('2d'); g.fillStyle = '#04100c'; g.fillRect(0, 0, 160, 104); g.strokeStyle = full ? '#ff2d5e' : '#3df2ff'; g.lineWidth = 4; g.strokeRect(2, 2, 156, 100);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = full ? '#ff5a7a' : '#7dffb0'; g.font = '900 60px Arial Black, Arial'; g.fillText(String(dogsIn), 80, 44, 150);
+  g.font = '700 17px Arial'; g.fillStyle = '#9fe8ff'; g.fillText(full ? 'TANK FULL' : cansIn ? 'HOT DOGS · ' + cansIn + ' CANS' : 'HOT DOGS', 80, 86, 150);
+  countTex.needsUpdate = true;
+}
+drawCount(0, 0, false);
 const suck = { tip: -0.6, bulge: null, rings: [], r: 0.055 };
 function buildSucker() { // level 0 is a bare tube; by level 6 it is a long, finned, glowing monster
   while (suckVM.children.length) suckVM.remove(suckVM.children[0]);
@@ -1820,6 +1894,9 @@ function buildSucker() { // level 0 is a bare tube; by level 6 it is a long, fin
     const m = new T.Mesh(GEO.cap, glossy(0xc9543a)), sc = 0.045 + lv * 0.004; m.scale.setScalar(sc); m.userData.x = (q % 2 ? 1 : -1) * tr * 0.3;
     m.position.set(m.userData.x, ty - th / 2 + 0.03 + q * (th - 0.05) / 6, -0.1 + (q % 3 - 1) * tr * 0.25); m.rotation.set(rand(-0.5, 0.5), 0, Math.PI / 2 + rand(-0.6, 0.6)); m.visible = false; suckVM.add(m); suck.tank.push(m);
   }
+  { const bx = -(tr + 0.068), by = ty - 0.005, bz = -0.085;                                                             // the hot dog counter
+    b(0.112, 0.076, 0.014, dark, bx, by, bz - 0.009); b(0.12, 0.084, 0.006, metal, bx, by, bz - 0.014); b(0.012, 0.012, 0.03, metal, bx + 0.06, by, bz - 0.02);
+    const scr = new T.Mesh(new T.PlaneGeometry(0.102, 0.066), countMat); scr.position.set(bx, by, bz); suckVM.add(scr); }
   suck.leds = []; for (let q = 0; q < 5; q++) { b(0.006, 0.014, 0.022, dark, -rT - 0.006, 0.1 + rT * 0.4, zB - 0.06 - q * 0.03); const led = b(0.007, 0.012, 0.02, glow(q > 3 ? 0xff2d5e : tint, 3.5), -rT - 0.007, 0.1 + rT * 0.4, zB - 0.06 - q * 0.03); led.visible = false; suck.leds.push(led); }   // fill gauge
   if (lv >= 1) { cz(0.012, 0.012, 0.16, chrome, 0.05, 0.1 + rT + 0.02, -0.2); b(0.02, 0.03, 0.02, gl, 0.05, 0.1 + rT + 0.02, -0.29); }                      // feed line
   if (lv >= 2) { mesh(GEO.cyl, glow(tint, 1.6), -rT - 0.035, 0.1, -0.12, 0.025, 0.14, 0.025, suckVM).rotation.x = Math.PI / 2; cz(0.03, 0.03, 0.02, metal, -rT - 0.035, 0.1, -0.04); cz(0.03, 0.03, 0.02, metal, -rT - 0.035, 0.1, -0.2); }   // power cell
@@ -2003,6 +2080,8 @@ function updatePlayer(dt) {
     const fill = P.carry.length / VAC_CAP[U.vac], shown = P.carry.length ? Math.max(1, Math.ceil(fill * suck.tank.length)) : 0;
     suck.tank.forEach((m, q) => { m.visible = q < shown; if (!m.visible) return; const it = P.carry[Math.max(0, P.carry.length - 1 - q)]; m.material.color.setHex(it.k ? 0xc9d2dc : it.gold ? 0xffc21a : it.col); m.rotation.y += dt * (0.5 + pw * 10) * (q % 2 ? 1 : -1); m.position.x = m.userData.x + Math.sin(G.time * 33 + q * 2) * 0.004 * (pw + (on ? 1.5 : 0)); });
     suck.leds.forEach((l, q) => { l.visible = fill > q / 5 + 0.001; });
+    let nd = 0; for (const it of P.carry) if (!it.k) nd++; const ck = nd + '|' + P.carry.length + '|' + (fill >= 1);
+    if (ck !== suck.ck) { suck.ck = ck; drawCount(nd, P.carry.length - nd, fill >= 1); }
     if (pw > 0.5 && Math.random() < 0.35) { v2.set(rand(-0.03, 0.03), 0.1, 0.12); suckVM.localToWorld(v2); drop(v2.x, v2.y, v2.z, -fwd.x * 2 + rand(-0.5, 0.5), rand(0.3, 1.2), -fwd.z * 2 + rand(-0.5, 0.5), 0x8794a6, 0.5, rand(0.02, 0.04), -1, 0); }   // exhaust out the back
     if (sucking) { // air, dust and grit spiralling into the nozzle
       camera.getWorldDirection(fwd); v1.set(0, 0.1, suck.tip); suckVM.localToWorld(v1);
