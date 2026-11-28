@@ -203,6 +203,10 @@ body.cine #wbar,body.paused #wbar{display:none}
 #stageGrid button.mini,.k.mini{border-color:#ffc21a;background:rgba(255,194,26,.25)}#stageGrid button.boss,.k.boss{border-color:#ff2d5e;background:rgba(255,45,94,.3)}
 #safeIn .key{font-size:12px;margin:10px 0 0;color:#9fb6c8}.k{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid;vertical-align:-2px;margin-left:8px}
 @media (max-width:520px){#stageGrid{grid-template-columns:repeat(6,1fr)}}
+#gore{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#gore i{position:absolute;border-radius:48% 52% 55% 45%/55% 45% 58% 42%;background:radial-gradient(circle at 38% 32%,#b20c14,#6a0509 55%,rgba(74,3,6,.85) 68%,transparent 72%);box-shadow:0 0 0 1px rgba(60,2,5,.25);animation:goreFade ease-in forwards}
+@keyframes goreFade{0%{opacity:0}6%{opacity:.9}55%{opacity:.8}100%{opacity:0;margin-top:46px;height:120px}}
+body.cine #gore{display:none}
 #prompt{position:absolute;left:0;right:0;bottom:31%;text-align:center;font-family:Orbitron,sans-serif;font-weight:800;letter-spacing:1px;font-size:clamp(13px,3.2vmin,20px);color:var(--gold);text-shadow:0 0 12px #c80,0 0 4px #000;padding:0 16px}
 #btnUse{right:calc(max(22px,env(safe-area-inset-right)) + clamp(96px,27vmin,120px));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(134px,36vmin,164px));border-color:var(--gold);color:var(--gold)}
 body.has-use #btnUse{display:flex}
@@ -288,6 +292,7 @@ body.cine #prompt{opacity:0}
     <div id="cross"></div>
     <div id="pops"></div>
     <div id="hurt"></div>
+    <div id="gore"></div>
     <div id="cine"><div class="lb t"></div><div class="lb b"></div><div id="cineCard"><div id="cineSub"></div><div id="cineName"></div></div></div>
     <div id="breakBar" class="hidden">
       <button id="btnTree" class="btn"><svg class="ic"><use href="#i-tree"/></svg> Upgrades<kbd>U</kbd></button>
@@ -325,7 +330,7 @@ body.cine #prompt{opacity:0}
     <button id="btnRestart2" class="btn big">Restart wave</button>
     <button id="btnOwner">OWNER'S PANEL</button>
     <p id="pauseTip">Click to jump back in</p>
-    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 17</p>
+    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 18</p>
   </div>
 
   <div id="tree" class="overlay hidden">
@@ -383,6 +388,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=17"></script>
+<script src="game.js?v=18"></script>
 </body>
 </html>
