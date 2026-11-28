@@ -2688,6 +2688,7 @@ document.addEventListener('pointerlockchange', () => {
 window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (G.safeOpen) { if (/^(Digit|Numpad)\d$/.test(e.code)) safeKey(e.code.slice(-1)); else if (e.code === 'Backspace') safeKey('C'); else if (e.code === 'Enter') safeKey('OK'); else if (e.code === 'Escape') closeSafe(); e.preventDefault(); return; }
   keys[e.code] = true; if (e.code === 'Enter' || e.code === 'Space') G.skip = true;
   if (e.code === 'KeyM') toggleMute();
   if (G.state === 'title' && e.code === 'Enter') begin(false);
@@ -2776,6 +2777,36 @@ $('pause').onclick = resume;
 $('ammoTxt').onclick = () => selectWeapon((P.wsel + 1) % (U.weapon + 1));
 $('btnKeep').onclick = () => { G.state = 'play'; show($('win'), false); refreshBreak(); lock(); };
 $('btnAgain').onclick = () => begin(true);
+/* ---------- owner's panel: a safe on the pause screen, opened with a code ---------- */
+const OWNER_HASH = 3515097769; let safeCode = '', ownerOk = false, safeBusy = false;
+const codeHash = c => { let a = 7; for (const ch of c) a = (a * 31 + ch.charCodeAt(0)) >>> 0; return a; };
+function drawSafe(msg, bad) { const d = $('safeDisp'); d.textContent = msg || (safeCode.replace(/./g, '●') + '○○○○○○').slice(0, 6); d.className = bad ? 'bad' : msg ? 'good' : ''; }
+function openSafe() {
+  if (G.state !== 'play') return;
+  G.safeOpen = true; safeCode = ''; safeBusy = false; show($('safe'), true); $('safeWheel').className = ''; $('safeDoor').className = ownerOk ? 'gone' : ''; show($('safeIn'), ownerOk); drawSafe();
+}
+function closeSafe() { G.safeOpen = false; show($('safe'), false); }
+function safeKey(k) {
+  if (ownerOk || safeBusy) return;
+  if (k === 'C') { safeCode = ''; SFX.click(); drawSafe(); return; }
+  if (k !== 'OK') { if (safeCode.length >= 6) return; safeCode += k; SFX.click(); drawSafe(); if (safeCode.length < 6) return; }
+  if (codeHash(safeCode) === OWNER_HASH) { // the wheel spins, then the door swings open
+    safeBusy = true; drawSafe('OPEN', false); SFX.buy(); SFX.power(); $('safeWheel').className = 'spin';
+    setTimeout(() => { $('safeDoor').className = 'open'; SFX.thump(); }, 1300);
+    setTimeout(() => { ownerOk = true; safeBusy = false; $('safeDoor').className = 'gone'; show($('safeIn'), true); }, 2100);
+  } else { safeBusy = true; drawSafe('DENIED', true); SFX.nope(); $('safeBox').classList.add('shake'); setTimeout(() => { $('safeBox').classList.remove('shake'); safeCode = ''; safeBusy = false; drawSafe(); }, 900); }
+}
+function jumpToWave(n) { // owner's tool: skip straight to the break before any wave
+  if (G.state !== 'play' || G.cine) return;
+  clearDogs(); clearCorpses(); cans.length = 0; SHRED.queue.length = 0; clearSplats(); chunks.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; globs.length = 0;
+  if (G.level !== 'main') setLevel('main'); G.keyPhase = 0; keyObj.visible = false; G.isFinal = false; G.deadT = 0; G.spawnQ = []; G.countdown = 0;
+  G.wave = n; G.inBreak = true; P.hp = maxHp(); Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, sucker: false });
+  applyStage(); setCovers(false); syncSucker(); syncCollapse(); setSong(calmSong()); save(); closeSafe(); resume(); refreshBreak(); showMsg('SKIPPED TO WAVE ' + n, 2.6);
+}
+{ const keys = $('safeKeys'); for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK']) { const b = document.createElement('button'); b.textContent = k; if (k === 'OK') b.className = 'ok'; if (k === 'C') b.className = 'clr'; b.onclick = () => safeKey(k); keys.appendChild(b); }
+  const grid = $('stageGrid'); for (let n = 1; n <= 30; n++) { const b = document.createElement('button'); b.textContent = n; if (n % 10 === 0 || n === 25) b.className = 'boss'; else if (n % 5 === 0) b.className = 'mini'; b.onclick = () => jumpToWave(n); grid.appendChild(b); } }
+$('btnOwner').onclick = e => { e.stopPropagation(); openSafe(); };
+$('safeClose').onclick = closeSafe;
 $('btnRestart').onclick = restartNow;
 $('btnRestart2').onclick = e => { e.stopPropagation(); restartNow(); if (G.paused) resume(); };
 $('btnSign').onclick = () => finishEnding(true);
