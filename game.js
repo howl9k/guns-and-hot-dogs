@@ -3399,7 +3399,11 @@ function restartNow() { // the restart button
   if (G.state !== 'play' || G.cine || G.deadT > 0) return;
   if (G.inBreak) { showMsg('NO WAVE RUNNING TO RESTART', 1.6); return; }
   if (G.paused) resume();
-  restartWave();
+  if (G.level !== 'main') return restartWave();
+  // back to the break before this wave, with the upgrade tree open, in case you forgot to buy something
+  clearDogs(); for (const c of corpses) freeCorpse(c); corpses.length = 0; G.spawnQ = []; G.countdown = 0; G.inBreak = true; G.combo = 0;
+  Object.assign(P, { hp: maxHp(), x: 0, y: 0, z: 6, vy: 0 }); setSong(calmSong()); refreshBreak();
+  showMsg('WAVE ' + G.wave + ' RESET: UPGRADE, THEN START IT AGAIN', 3.5); openTree();
 }
 function restartWave() {
   clearDogs(); P.hp = maxHp(); P.x = 0; P.z = 6; if (G.level === 'boss') G.isFinal = true; P.y = 0; P.vy = 0; buildWave(); G.countdown = 2.5;
@@ -4182,21 +4186,27 @@ $('btnMore').onclick = () => introChoose(true);
 /* ======================= INPUT ======================= */
 let everLocked = false, noLock = false;
 function lockFail() { if (!everLocked) noLock = true; }
+function setMouse(on) { G.mouseMode = on; document.body.classList.toggle('mouse', on); }
+function toggleMouse() { // M: free the mouse without pausing, so you can click the buttons on screen. M again (or a click on the game) takes it back
+  if (isTouch || G.state !== 'play' || G.cine || G.treeOpen || G.paused || G.picking) return;
+  if (document.pointerLockElement === canvas) { setMouse(true); document.exitPointerLock(); } else { setMouse(false); lock(); }
+}
 function lock() {
   if (isTouch || G.state !== 'play' || document.pointerLockElement === canvas || (G.cine && (G.cine.kind === 'intro' || G.cine.kind === 'pa'))) return;   // the mouse stays free during the opening so you can click Skip
   try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(lockFail); } catch (e) { lockFail(); }
 }
 document.addEventListener('pointerlockerror', lockFail);
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === canvas) { everLocked = true; noLock = false; if (G.paused) { G.paused = false; show($('pause'), false); } }
-  else { input.fireM = input.grabM = false; if (!isTouch) pause(); }
+  if (document.pointerLockElement === canvas) { everLocked = true; noLock = false; setMouse(false); if (G.paused) { G.paused = false; show($('pause'), false); } }
+  else { input.fireM = input.grabM = false; if (!isTouch && !G.mouseMode) pause(); }
 });
 window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (G.safeOpen) { if (/^(Digit|Numpad)\d$/.test(e.code)) safeKey(e.code.slice(-1)); else if (e.code === 'Backspace') safeKey('C'); else if (e.code === 'Enter') safeKey('OK'); else if (e.code === 'Escape') closeSafe(); e.preventDefault(); return; }
   keys[e.code] = true; if (e.code === 'Enter' || e.code === 'Space') G.skip = true;
-  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyM') toggleMouse();
+  if (e.code === 'KeyN') toggleMute();
   if (G.state === 'title' && e.code === 'Enter') begin(false);
   else if (G.state === 'play') {
     if (e.code === 'KeyU' || e.code === 'Tab') G.treeOpen ? closeTree() : openTree();
@@ -4909,6 +4919,8 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('quake')) { G.wave = 21; G.inBreak = true; clearDogs(); G.spawnQ = []; startQuake(); for (let i = 0, n = (+params.get('quake') || 0) * 60; i < n; i++) { update(1 / 60); animateWorld(i * 16.7, 1 / 60); } }
   if (params.has('cantest')) { for (let i = 0; i < 9; i++) spawnCan(-1.6 + (i % 3) * 0.9, 0.4, 17.2 + Math.floor(i / 3) * 0.7, 0, 0, 0, 5, i % 3 === 0, false, i % 3 === 1); for (let i = 0; i < 3; i++) spawnCorpse(-2 + i * 1.6, 1, 14.6, 0, 0, 0, 0.9, 0xc9a56b, 5, i === 0, i === 1); G.inBreak = true; for (let i = 0; i < 90; i++) update(1 / 60); }
+  if (params.has('rstest')) { for (let i = 0; i < 360; i++) update(1 / 60); restartNow(); }
+  if (params.has('mtest')) { setMouse(true); }
   if (params.has('u')) { for (const kv of params.get('u').split(',')) { const [k, v] = kv.split(':'); if (k in U) U[k] = +v; else if (k === 'special') G.special = v; else G.cards[k] = +v; } syncAbilities(); P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('intro') && G.cine) { const c = G.cine, q = params.get('intro').split(',').map(Number); if (q[0] === 20) finishIntro(); else if (q[0] === 6) { c.s = 5; c.st = 3.05; } else if (q[0] === 12) { c.s = 11; c.st = 8.85; I0(); } else if (q[0] === 11) { c.s = 10; c.st = 4.59; c.w1 = c.w2 = true; } else { c.s = q[0]; c.st = 0; } if (q[0] === 71) { c.s = 7; c.st = (q[2] || 0) * 3.7; q[1] = 0.2; } for (let i = 0, n = (q[1] || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }

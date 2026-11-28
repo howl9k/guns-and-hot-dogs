@@ -137,6 +137,8 @@ body.sucker #btnBlast,body.has-dash #btnDash,body.has-bomb #btnBomb{display:flex
 @keyframes nshake{25%{transform:translate(5px,-3px)}50%{transform:translate(-4px,4px)}75%{transform:translate(3px,2px)}}
 #news.lost .ns>*{visibility:hidden}#news.lost .ns{background:repeating-linear-gradient(0deg,#1a1a1a 0 3px,#4a4a4a 3px 5px,#0c0c0c 5px 9px)}
 #news.lost .ns::before{content:"SIGNAL LOST";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:clamp(16px,5vmin,44px);letter-spacing:8px}
+#mouseTip{display:none;position:absolute;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:#000b;border:1px solid var(--line);color:var(--c);font-family:Orbitron,sans-serif;font-size:clamp(9px,1.7vmin,12px);letter-spacing:2px;white-space:nowrap}
+body.mouse #mouseTip{display:block}body.mouse #sysBtns button{box-shadow:0 0 10px var(--c)}body.mouse #cross{opacity:.25}
 #specTxt{color:#ffd27a;font-size:.82em;font-weight:700}
 #frenzy{position:absolute;left:50%;top:max(24%,170px);transform:translateX(-50%);text-align:center;font-family:Orbitron,sans-serif;color:#fff;pointer-events:none;text-shadow:0 0 12px var(--b),0 2px 3px #000}
 #frenzy b{display:block;font-size:clamp(16px,4vmin,30px);color:#ffd27a;letter-spacing:2px}
@@ -389,7 +391,7 @@ body.cine #prompt{opacity:0}
       <div id="deck" class="hidden"><span class="dk"><i></i><i></i><i></i></span><span id="deckN"></span></div>
       <div id="sysBtns">
         <button id="btnFull" class="hidden"><svg class="ic"><use href="#i-full"/></svg></button>
-        <button id="btnRestart" title="Restart wave"><svg class="ic"><use href="#i-reload"/></svg></button>
+        <button id="btnRestart" title="Restart wave and go back to upgrades"><svg class="ic"><use href="#i-reload"/></svg></button>
         <button id="btnMute"><svg class="ic"><use id="muteUse" href="#i-sound"/></svg></button>
         <button id="btnPause"><svg class="ic"><use href="#i-pause"/></svg></button>
       </div>
@@ -404,6 +406,7 @@ body.cine #prompt{opacity:0}
     <div id="tut" class="panel hidden"><b id="tutStep"></b><h4 id="tutTitle"></h4><p id="tutTxt"></p><button id="tutSkip">Skip tutorial</button></div>
     <div id="prompt"></div>
     <div id="hint"></div>
+    <div id="mouseTip">MOUSE MODE · click a button · press M or click the game to go back</div>
     <div id="cross"></div>
     <div id="pops"></div>
     <div id="hurt"></div>
@@ -435,7 +438,7 @@ body.cine #prompt{opacity:0}
     </div>
     <p id="howPC"><b>WASD</b> move · <b>Mouse</b> look · <b>Click</b> hit / shoot · <b>E</b> switch between your weapon and the sucker gun ·
       <b>Sucker gun:</b> click sucks, right-click blasts out · <b>1-9 / wheel</b> change weapon (<b>K</b> katana) · <b>Space</b> jump · <b>Shift</b> sprint · <b>X</b> dash · <b>Q</b> sauce bomb · <b>Backspace</b> restart wave ·
-      <b>F</b> use the exit door · <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> mute</p>
+      <b>F</b> use the exit door · <b>R</b> reload · <b>U</b> upgrades · <b>Enter</b> next wave · <b>M</b> free the mouse to click buttons · <b>N</b> mute</p>
     <p id="howTouch" class="hidden">Works upright or sideways. Left thumb: <b>joystick</b> · Drag the screen to <b>look</b> ·
       <svg class="ic"><use href="#i-gun"/></svg> hit / shoot · <svg class="ic"><use href="#i-hand"/></svg> swap to the sucker gun (then fire sucks, <svg class="ic"><use href="#i-throw"/></svg> blasts out) · tap your weapon name to change guns · <svg class="ic"><use href="#i-jump"/></svg> jump</p>
   </div>
@@ -446,7 +449,7 @@ body.cine #prompt{opacity:0}
     <button id="btnRestart2" class="btn big">Restart wave</button>
     <button id="btnOwner">OWNER'S PANEL</button>
     <p id="pauseTip">Click to jump back in</p>
-    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 36</p>
+    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 37</p>
   </div>
 
   <div id="cards" class="overlay hidden"><h2>RECIPE CARD</h2><p>CHOOSE ONE · IT STACKS · IT IS YOURS TO KEEP</p><div id="cardRow"></div><div id="deckList"></div></div>
@@ -528,6 +531,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=36"></script>
+<script src="game.js?v=37"></script>
 </body>
 </html>
