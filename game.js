@@ -1223,23 +1223,23 @@ Object.assign(SFX, {
 });
 
 /* ---------- wet sauce drops (lit and glossy, unlike the glowing sparks) ---------- */
-const DN = isTouch ? 240 : 800;
+const DN = isTouch ? 320 : 1500;
 const dropMesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: 0.1, metalness: 0 }), DN);
 dropMesh.frustumCulled = false; scene.add(dropMesh);
 const drops = []; let dIdx = 0;
 for (let i = 0; i < DN; i++) { drops.push({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0.1, grav: 0, col: 0, mark: 0 }); dropMesh.setColorAt(i, WHITE); }
 function drop(x, y, z, vx, vy, vz, col, life, size, grav, mark) {
-  const p = drops[dIdx]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.size = size * 0.46; p.grav = grav; p.col = col; p.mark = mark || 0;
+  const p = drops[dIdx]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.size = size * 0.34; p.grav = grav; p.col = col; p.mark = mark || 0;
   dropMesh.setColorAt(dIdx, tmpCol.set(col)); dropMesh.instanceColor.needsUpdate = true; dIdx = (dIdx + 1) % DN;
 }
 function updateDrops(dt) {
   for (let i = 0; i < DN; i++) {
     const p = drops[i];
     if (p.life > 0) {
-      p.life -= dt; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.life -= dt; p.vy -= p.grav * dt; if (p.mark) { const dr = Math.max(0, 1 - 1.3 * dt); p.vx *= dr; p.vz *= dr; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.mark && Math.abs(p.z) > HZ - 0.12) { p.life = 0; if (Math.random() < p.mark) splat(p.x, p.y, Math.sign(p.z) * (HZ - 0.07), p.size * rand(5, 10), p.col, true); }   // it hits the walls too
       else if (p.y < 0.6 && p.vy < 0 && p.y <= groundAt(p.x, p.z, p.y + 0.3) + 0.03) { p.life = 0; if (Math.random() < p.mark) { const hs = Math.hypot(p.vx, p.vz); if (hs > 2.5) splat(p.x, p.y, p.z, p.size * rand(2.5, 5), p.col, false, Math.atan2(p.vx, p.vz), rand(1.6, 3)); else splat(p.x, p.y, p.z, p.size * rand(3.5, 8), p.col); } }
-      const sp = Math.hypot(p.vx, p.vy, p.vz), st = 1 + Math.min(1.5, sp * 0.1);
+      const sp = Math.hypot(p.vx, p.vy, p.vz), st = 1 + Math.min(1.1, sp * 0.07);
       dummy.position.set(p.x, p.y, p.z); if (sp > 0.05) { v3.set(p.x + p.vx, p.y + p.vy, p.z + p.vz); dummy.lookAt(v3); } dummy.scale.set(p.size / Math.sqrt(st), p.size / Math.sqrt(st), p.size * st);
     } else { dummy.position.set(0, -50, 0); dummy.scale.setScalar(0.0001); }
     dummy.updateMatrix(); dropMesh.setMatrixAt(i, dummy.matrix);
@@ -1303,36 +1303,43 @@ function splatTextures(kind) { // 0, 1: pools with satellites · 2: a directiona
   const nrm = normalFrom(S, (g2) => { const im = g2.createImageData(S, S); for (let i = 0; i < S * S; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = hgt[i]; im.data[i * 4 + 3] = 255; } g2.putImageData(im, 0, 0); }, 5);
   return { map, nrm };
 }
-for (let v = 0; v < 4; v++) {
-  const { map, nrm } = splatTextures(v);
-  const m = new T.InstancedMesh(blobGeo, new T.MeshStandardMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(0.6, 0.6), transparent: true, depthWrite: false, roughness: 0.34, metalness: 0, envMapIntensity: 0.3, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), SPLAT_EACH);
-  m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.userData.n = 0; scene.add(m); splatMeshes.push(m);
-  for (let i = 0; i < SPLAT_EACH; i++) m.setColorAt(i, WHITE);
+const SPLAT_LIFE = 36, SPLAT_CAP = isTouch ? [70, 70, 70, 50, 260] : [440, 440, 440, 280, 1800];   // the last buffer is for the small spots
+for (let v = 0; v < 5; v++) {
+  const { map, nrm } = splatTextures(v < 4 ? v : 0), cap = SPLAT_CAP[v];
+  const m = new T.InstancedMesh(blobGeo, new T.MeshStandardMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(0.95, 0.95), transparent: true, depthWrite: false, roughness: 0.24, metalness: 0, envMapIntensity: 0.4, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), cap);
+  m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.userData = { n: 0, cap, info: new Array(cap) }; scene.add(m); splatMeshes.push(m);
+  for (let i = 0; i < cap; i++) m.setColorAt(i, WHITE);
 }
-function updateSplats(dt) { // puddles spread out after they land; the slow ones are bodies bleeding out
-  const touched = new Set();
-  for (let q = growing.length - 1; q >= 0; q--) {
-    const g = growing[q]; g.t += dt;
-    if (g.m.userData.ids[g.i] !== g.id) { growing.splice(q, 1); continue; }
-    const k = 0.12 + 0.88 * (1 - Math.pow(1 - Math.min(1, g.t / g.dur), 3));
-    dummy.position.set(g.x, g.y, g.z); dummy.rotation.set(0, g.a, 0); dummy.scale.set(g.sx * k, 1, g.sz * k); dummy.updateMatrix(); g.m.setMatrixAt(g.i, dummy.matrix); touched.add(g.m);
-    if (g.t >= g.dur) growing.splice(q, 1);
+function setSplat(m, q, k) {
+  if (q.drip) { dummy.position.set(q.x, q.y + q.sz * (1 - k) / 2, q.z); dummy.scale.set(q.sx, 1, q.sz * k); }   // a drip runs down from where it started
+  else { dummy.position.set(q.x, q.y, q.z); dummy.scale.set(q.sx * k, 1, q.sz * k); }
+  if (q.wall) dummy.rotation.set(Math.PI / 2, q.a, 0); else dummy.rotation.set(0, q.a, 0);
+  dummy.updateMatrix(); m.setMatrixAt(q.i, dummy.matrix);
+}
+function updateSplats(dt) { // blood lands small, creeps outward like something thick, sits for over half a minute, then dries up
+  const now = G.time;
+  for (const m of splatMeshes) {
+    const info = m.userData.info; let dirty = false;
+    for (let i = 0, n = m.count; i < n; i++) {
+      const q = info[i]; if (!q || q.dead) continue; const age = now - q.t0;
+      if (age < q.dur) { setSplat(m, q, 0.12 + 0.88 * (1 - Math.pow(1 - age / q.dur, 3))); dirty = true; }
+      else if (!q.full) { q.full = true; setSplat(m, q, 1); dirty = true; }
+      else if (age > q.life) { const f = 1 - (age - q.life) / 5; if (f <= 0) { q.dead = true; setSplat(m, q, 0.0001); } else setSplat(m, q, f); dirty = true; }
+    }
+    if (dirty) m.instanceMatrix.needsUpdate = true;
   }
-  for (const m of touched) m.instanceMatrix.needsUpdate = true;
 }
-function clearSplats() { for (const m of splatMeshes) { m.count = 0; m.userData.n = 0; } growing.length = 0; }
-function splat(x, y, z, size, col, wall, ang, stretch, grow) { // a pool, or (with a direction) a fan of droplets thrown along it, or a drip down a wall
-  const fan = !wall && stretch !== undefined, drip = wall && ang !== undefined, m = splatMeshes[drip ? 3 : fan ? 2 : Math.floor(rand(2))], i = m.userData.n++ % SPLAT_EACH, a = ang === undefined ? rand(6.28) : ang;
+function clearSplats() { for (const m of splatMeshes) { m.count = 0; m.userData.n = 0; m.userData.info.fill(undefined); } }
+function splat(x, y, z, size, col, wall, ang, stretch, grow) { // a pool, small spots, a fan of droplets thrown along a direction, or a drip down a wall
+  const fan = !wall && stretch !== undefined, drip = wall && ang !== undefined, small = !wall && !fan && size < 0.34;
+  const m = splatMeshes[drip ? 3 : fan ? 2 : small ? 4 : Math.floor(rand(2))], cap = m.userData.cap, i = m.userData.n++ % cap, a = ang === undefined ? rand(6.28) : ang;
   let sx = size, sz = size * (stretch || 1);
   if (fan) { sx = size * 1.7; sz = size * Math.max(1.6, stretch) * 1.25; x += Math.sin(a) * sz * 0.38; z += Math.cos(a) * sz * 0.38; }
   if (drip) sx = size * 5;
-  if (wall) { dummy.position.set(x, y, z); dummy.rotation.set(Math.PI / 2, a, 0); }
-  else { dummy.position.set(x, groundAt(x, z, y) + 0.016 + (i % 30) * 0.0005, z); dummy.rotation.set(0, a, 0); }
-  const id = (m.userData.ids || (m.userData.ids = []))[i] = ++splatId;
-  if (!wall) { growing.push({ m, i, id, x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, a, sx, sz, t: 0, dur: grow || (fan ? 0.13 : 0.32) }); sx *= 0.12; sz *= 0.12; }   // it lands small and spreads
-  dummy.scale.set(sx, 1, sz); dummy.updateMatrix();
-  if (wall && ang === undefined) setTimeout(() => { for (let q = 0; q < 2; q++) { const L = rand(0.5, 1.5) * size * 0.6, wd = 0.06 * size + 0.04; splat(x + rand(-0.25, 0.25) * size, y - L * 0.5, z, wd, col, true, 0, L / wd); } }, 0);   // drips running down
-  m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tmpCol.set(col).multiplyScalar(0.7)); m.count = Math.min(m.userData.n, SPLAT_EACH);
+  const q = { i, x, y: wall ? y : groundAt(x, z, y) + 0.016 + (i % 30) * 0.0005, z, a, sx, sz, wall: !!wall, drip, t0: G.time, dur: drip ? rand(1.8, 3.2) : wall ? 0.25 : grow || (fan ? 0.3 : small ? 0.4 : 1.4), life: SPLAT_LIFE + rand(10), full: false, dead: false };
+  m.userData.info[i] = q; setSplat(m, q, 0.12);
+  if (wall && !drip) setTimeout(() => { for (let k = 0; k < 2; k++) { const L = rand(0.5, 1.5) * size * 0.6, wd = 0.06 * size + 0.04; splat(x + rand(-0.25, 0.25) * size, y - L * 0.5, z, wd, col, true, 0, L / wd); } }, 0);   // drips running down
+  m.setColorAt(i, tmpCol.set(col).multiplyScalar(0.7)); m.count = Math.min(m.userData.n, cap);
   m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
 }
 function gore(n) { // blood spattering across your visor when it happens close up
@@ -1388,28 +1395,57 @@ const gunParts = (k, x) => { // the little guns the hot dogs carry
   for (const q of p) q[1] = grow.clone().multiply(q[1]);
   return p;
 };
-const EXTRA = {
-  stick: () => merge([[GEO.cylLo, M4(0, 0.2, 0, 0.04, 0.5, 0.04), 0xd9b77a]]),
-  stem: () => merge([[GEO.cone, M4(0, 1.58, 0, 0.09, 0.2, 0.09), 0x2a9a3a], [GEO.ball, M4(0.08, 1.52, 0, 0.1, 0.02, 0.05, 0, 0, 0.5), 0x38b04a], [GEO.ball, M4(-0.08, 1.52, 0, 0.1, 0.02, 0.05, 0, 0, -0.5), 0x38b04a]]),
-  drip: () => merge([0, 1, 2, 3, 4, 5].map(i => [GEO.ball, M4(Math.sin(i * 1.05) * 0.29, 1.3 - (i % 3) * 0.13, Math.cos(i * 1.05) * 0.29, 0.07, 0.11 + (i % 2) * 0.06, 0.05), 0xffd23c])),
-  ice: () => merge([0, 1, 2, 3, 4].map(i => [GEO.cone, M4(Math.sin(i * 1.26) * 0.2, 1.52, Math.cos(i * 1.26) * 0.2, 0.07, 0.3, 0.07, Math.cos(i * 1.26) * 0.5, 0, -Math.sin(i * 1.26) * 0.5), 0xdff3ff])),
-  gun1: () => merge(gunParts(1, 0.42).concat([[TORUS, MR(0, 1.33, 0, 0, 0.3, 0.3, 0.45), 0xd8161a]])),
-  gun2: () => merge(gunParts(2, 0.42).concat([[TORUS, MR(0, 1.33, 0, 0, 0.3, 0.3, 0.45), 0xffc21a]])),
-  gun3: () => merge(gunParts(3, 0.46).concat([[EYE, M4(0, 1.47, 0, 0.33, 0.15, 0.33), 0x1a1f29], [TORUS, MR(0, 1.4, 0, 0, 0.32, 0.32, 0.3), 0x3df2ff]])),
-};
-const extraGeo = k => EXTRA[k].geo || (EXTRA[k].geo = EXTRA[k]());
-function bossGeo(tier, fin) { // extra detail that piles up on bosses
-  const p = [];
-  for (const y of [0.55, 0.75, 0.95]) p.push([TORUS, new T.Matrix4().makeTranslation(0, y, 0).multiply(new T.Matrix4().makeRotationZ(0.3)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2)).multiply(new T.Matrix4().makeScale(0.303, 0.303, 0.12)), 0x2a0d08]);
-  for (let i = 0; i < 6; i++) { const a = -0.38 + i * 0.152; p.push([GEO.box, M4(Math.sin(a) * 0.3, 0.775, Math.cos(a) * 0.3, 0.036, 0.06, 0.03, 0, a, 0), 0xf6f2e6]); }
-  p.push([TORUS, MR(0, 0.33, 0, 0, 0.31, 0.31, 0.4), 0x1a1f29]);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; p.push([GEO.cone, MR(Math.sin(a) * 0.36, 0.33, Math.cos(a) * 0.36, a, 0.03, 0.12, 0.03), 0xdfe6ee]); }
-  if (tier >= 2) for (const s of [-1, 1]) { p.push([GEO.cylLo, MR(s * 0.43, 1.0, 0.08, 0, 0.07, 0.34, 0.07), 0x2f8a3a], [GEO.box, M4(s * 0.36, 1.0, 0, 0.1, 0.1, 0.12), 0x1a1f29], [GEO.ball, M4(s * 0.43, 1.0, 0.26, 0.06), 0x56d06a]); }
-  if (tier >= 3) { p.push([EYE, M4(0, 1.13, 0, 0.33, 0.15, 0.33), 0x2a3344], [GEO.cone, M4(0, 1.32, 0, 0.05, 0.16, 0.05), 0xdfe6ee]); for (const y of [0.18, 0.5]) p.push([GEO.box, M4(0, y, 0.3, 0.3, 0.14, 0.05), 0x3a4558]); }
-  if (tier >= 4 && !fin) { for (const q of gunParts(3, 0.5).concat(gunParts(3, -0.5))) { q[1] = new T.Matrix4().makeTranslation(0, -0.2, 0).multiply(q[1]); p.push(q); } }
-  if (fin) { p.push([TORUS, MR(0, 1.2, 0, 0, 0.2, 0.2, 0.5), 0xffc21a]); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; p.push([GEO.cone, M4(Math.sin(a) * 0.2, 1.28, Math.cos(a) * 0.2, 0.035, 0.14, 0.035), 0xffd84a]); }
-    for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, a = rand(-1.2, 1.2), y = rand(0.1, 1.3); p.push([GEO.ball, M4(s * (0.36 + Math.cos(a) * 0.27), y - 0.35 + 0.35, -0.08 + Math.sin(a) * 0.45, 0.022, 0.03, 0.022), 0xf7ecc8]); } }
-  return merge(p);
+const KITS = {}, loose = [];
+function extraKit(k) { // what a hot dog wears: marks that are part of it, plus gear that can be shot off
+  if (KITS[k]) return KITS[k];
+  const base = [], items = [], it = (c, r, hp, parts, tag) => items.push({ c, r, hp, tag, geo: merge(parts) });
+  if (k === 'stick') base.push([GEO.cylLo, M4(0, 0.2, 0, 0.04, 0.5, 0.04), 0xd9b77a]);
+  if (k === 'drip') for (let i = 0; i < 6; i++) base.push([GEO.ball, M4(Math.sin(i * 1.05) * 0.29, 1.3 - (i % 3) * 0.13, Math.cos(i * 1.05) * 0.29, 0.07, 0.11 + (i % 2) * 0.06, 0.05), 0xffd23c]);
+  if (k === 'stem') it([0, 1.56, 0], 0.2, 1, [[GEO.cone, M4(0, 1.58, 0, 0.09, 0.2, 0.09), 0x2a9a3a], [GEO.ball, M4(0.08, 1.52, 0, 0.1, 0.02, 0.05, 0, 0, 0.5), 0x38b04a], [GEO.ball, M4(-0.08, 1.52, 0, 0.1, 0.02, 0.05, 0, 0, -0.5), 0x38b04a]]);
+  if (k === 'ice') it([0, 1.55, 0], 0.3, 2, [0, 1, 2, 3, 4].map(i => [GEO.cone, M4(Math.sin(i * 1.26) * 0.2, 1.52, Math.cos(i * 1.26) * 0.2, 0.07, 0.3, 0.07, Math.cos(i * 1.26) * 0.5, 0, -Math.sin(i * 1.26) * 0.5), 0xdff3ff]));
+  if (k === 'gun1' || k === 'gun2') { it([0.48, 0.8, 0.3], 0.3, 2, gunParts(k === 'gun1' ? 1 : 2, 0.42), 'gun'); it([0, 1.33, 0], 0.36, 2, [[TORUS, MR(0, 1.33, 0, 0, 0.3, 0.3, 0.45), k === 'gun1' ? 0xd8161a : 0xffc21a]]); }
+  if (k === 'gun3') { it([0.53, 0.8, 0.3], 0.34, 3, gunParts(3, 0.46), 'gun'); it([0, 1.45, 0], 0.36, 3, [[EYE, M4(0, 1.47, 0, 0.33, 0.15, 0.33), 0x1a1f29], [TORUS, MR(0, 1.4, 0, 0, 0.32, 0.32, 0.3), 0x3df2ff]]); }
+  return KITS[k] = { base: base.length ? merge(base) : null, items };
+}
+function bossKit(tier, fin) { // grill marks and teeth are part of the boss; the collar, launchers, helmet, armour, guns and crown are gear
+  const base = [], items = [], it = (c, r, hp, parts, tag) => items.push({ c, r, hp, tag, geo: merge(parts) });
+  for (const y of [0.55, 0.75, 0.95]) base.push([TORUS, new T.Matrix4().makeTranslation(0, y, 0).multiply(new T.Matrix4().makeRotationZ(0.3)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2)).multiply(new T.Matrix4().makeScale(0.303, 0.303, 0.12)), 0x2a0d08]);
+  for (let i = 0; i < 6; i++) { const a = -0.38 + i * 0.152; base.push([GEO.box, M4(Math.sin(a) * 0.3, 0.775, Math.cos(a) * 0.3, 0.036, 0.06, 0.03, 0, a, 0), 0xf6f2e6]); }
+  { const p = [[TORUS, MR(0, 0.33, 0, 0, 0.31, 0.31, 0.4), 0x1a1f29]]; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; p.push([GEO.cone, MR(Math.sin(a) * 0.36, 0.33, Math.cos(a) * 0.36, a, 0.03, 0.12, 0.03), 0xdfe6ee]); } it([0, 0.33, 0], 0.42, 4, p); }
+  if (tier >= 2) for (const s of [-1, 1]) it([s * 0.43, 1.0, 0.1], 0.22, 3, [[GEO.cylLo, MR(s * 0.43, 1.0, 0.08, 0, 0.07, 0.34, 0.07), 0x2f8a3a], [GEO.box, M4(s * 0.36, 1.0, 0, 0.1, 0.1, 0.12), 0x1a1f29], [GEO.ball, M4(s * 0.43, 1.0, 0.26, 0.06), 0x56d06a]], 'pick' + s);
+  if (tier >= 3) { it([0, 1.2, 0], 0.34, 5, [[EYE, M4(0, 1.13, 0, 0.33, 0.15, 0.33), 0x2a3344], [GEO.cone, M4(0, 1.32, 0, 0.05, 0.16, 0.05), 0xdfe6ee]]); for (const y of [0.18, 0.5]) it([0, y, 0.3], 0.2, 3, [[GEO.box, M4(0, y, 0.3, 0.3, 0.14, 0.05), 0x3a4558]]); }
+  if (tier >= 4 && !fin) for (const s of [-1, 1]) { const p = gunParts(3, s * 0.5); for (const q of p) q[1] = new T.Matrix4().makeTranslation(0, -0.2, 0).multiply(q[1]); it([s * 0.57, 0.6, 0.3], 0.34, 5, p, 'gun' + s); }
+  if (fin) { const p = [[TORUS, MR(0, 1.2, 0, 0, 0.2, 0.2, 0.5), 0xffc21a]]; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; p.push([GEO.cone, M4(Math.sin(a) * 0.2, 1.28, Math.cos(a) * 0.2, 0.035, 0.14, 0.035), 0xffd84a]); } it([0, 1.26, 0], 0.26, 6, p);
+    for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, a = rand(-1.2, 1.2), y = rand(0.1, 1.3); base.push([GEO.ball, M4(s * (0.36 + Math.cos(a) * 0.27), y, -0.08 + Math.sin(a) * 0.45, 0.022, 0.03, 0.022), 0xf7ecc8]); } }
+  return { base: merge(base), items };
+}
+function addKit(g, kit) {
+  const u = g.userData; u.items = u.items || []; u.gone = u.gone || {}; if (kit.base) g.add(new T.Mesh(kit.base, propMat));
+  for (const q of kit.items) { const m = new T.Mesh(q.geo, propMat); m.castShadow = true; g.add(m); u.items.push({ m, par: g, c: new T.Vector3(q.c[0], q.c[1], q.c[2]), r: q.r, hp: q.hp, tag: q.tag }); }
+}
+const lost = (d, tag) => !!(d.g.userData.gone && d.g.userData.gone[tag]);
+function knockItems(d, hx, hy, hz, ux, uz) { // gear near where the shot landed takes the hit, and comes off once it has had enough
+  const u = d.g.userData, list = u.items; if (!list || !list.length) return; let best = -1, bd = 0.16 * d.sc;
+  for (let i = 0; i < list.length; i++) { const q = list[i]; v3.copy(q.c); q.par.localToWorld(v3); const dd = Math.hypot(v3.x - hx, v3.y - hy, v3.z - hz) - q.r * d.sc; if (dd < bd) { bd = dd; best = i; } }
+  if (best < 0) return; const q = list[best]; v3.copy(q.c); q.par.localToWorld(v3);
+  puff(v3.x, v3.y, v3.z, 0xffd9a0, 4, 3, 0.25, 0.05, 12); tone('square', 900 + rand(500), 500, 0.05, 0.05);
+  if (--q.hp > 0) return;
+  list.splice(best, 1); (u.gone = u.gone || {})[q.tag || '-'] = true; if (q.tag === 'gun') d.noGun = true;
+  const piv = new T.Group(); piv.position.copy(v3); scene.add(piv); piv.attach(q.m);                                   // it comes off and clatters to the floor
+  loose.push({ g: piv, vx: ux * rand(2, 5) + rand(-2, 2), vy: rand(3, 6.5), vz: uz * rand(2, 5) + rand(-2, 2), wx: rand(-9, 9), wz: rand(-9, 9), life: 25, r: Math.max(0.08, q.r * d.sc * 0.45), rest: false });
+  if (loose.length > 40) { scene.remove(loose[0].g); loose.shift(); }
+  SFX.click(); tone('triangle', 1400, 700, 0.12, 0.08);
+}
+function updateLoose(dt) {
+  for (let i = loose.length - 1; i >= 0; i--) {
+    const o = loose[i], p = o.g.position; o.life -= dt;
+    if (o.life <= 0) { scene.remove(o.g); loose.splice(i, 1); continue; }
+    if (o.life < 1) o.g.scale.setScalar(Math.max(0.001, o.life));
+    if (o.rest) continue;
+    o.vy -= 20 * dt; p.x = clamp(p.x + o.vx * dt, -HX + 0.3, HX - 0.3); p.y += o.vy * dt; p.z = clamp(p.z + o.vz * dt, -HZ + 0.3, HZ - 0.3); o.g.rotation.x += o.wx * dt; o.g.rotation.z += o.wz * dt;
+    const gy = groundAt(p.x, p.z, p.y + 0.3) + o.r;
+    if (p.y < gy) { p.y = gy; o.vy = -o.vy * 0.35; o.vx *= 0.6; o.vz *= 0.6; o.wx *= 0.5; o.wz *= 0.5; if (Math.abs(o.vy) < 1.2) o.rest = true; else tone('triangle', 900 + rand(400), 500, 0.06, 0.05); }
+  }
 }
 const squiggleGeo = (() => { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new T.Vector3(Math.sin(i * 1.6) * 0.09, 0.45 + i * 0.055, 0.3 + Math.cos(i * 1.6) * 0.004)); return new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, 0.028, 8); })();
 let ELITE_GEO = null;
@@ -1485,7 +1521,7 @@ function addStyle(g, def, mat) {
     for (const s of [-1, 1]) {
       const arm = new T.Group(); arm.position.set(s * 0.31, 0.98, 0.02); g.add(arm); arms.push(arm);
       const up = new T.Mesh(GEO.cap, mat); up.scale.set(0.3, 0.35, 0.3); up.position.y = -0.26; up.castShadow = true; arm.add(up); mesh(EYE, mat, 0, -0.55, 0, 0.09, 0.09, 0.09, arm);
-      if (s > 0) { const pk = new T.Mesh(TOOTHPICK, woodMat); pk.position.set(0, -0.55, 0.18); pk.rotation.x = Math.PI / 2 - 0.5; pk.scale.setScalar(0.85); arm.add(pk); arm.rotation.set(-0.4, 0, 0.25); }
+      if (s > 0) { const pk = new T.Mesh(TOOTHPICK, woodMat); pk.position.set(0, -0.55, 0.18); pk.rotation.x = Math.PI / 2 - 0.5; pk.scale.setScalar(0.85); arm.add(pk); (g.userData.items = g.userData.items || []).push({ m: pk, par: arm, c: new T.Vector3(0, -0.55, 0.18), r: 0.3, hp: 3 }); arm.rotation.set(-0.4, 0, 0.25); }
       else { arm.quaternion.copy(THROWQ.idle); g.userData.chunk = mesh(chunkGeo, meatMat, 0, -0.68, 0, 0.17, 0.17, 0.17, arm); g.userData.chunk.castShadow = true; g.userData.chunk.visible = false; }
     }
   }
@@ -1520,12 +1556,12 @@ function makeDogMesh(def, kind, tier) {
   const mat = sausageMat(def.color, def.matte);
   const body = new T.Mesh(GEO.body, mat); body.position.y = 0.75 + lift; body.castShadow = true; g.add(body);
   if (def.style !== 'meaner') { const f = new T.Mesh(def.flee ? FACE.calm : FACE.angry, faceMat); f.position.y = -0.35 + lift; g.add(f); }
-  if (def.extra) g.add(new T.Mesh(extraGeo(def.extra), propMat));
-  if (def.elite) { g.add(new T.Mesh(ELITE_GEO || (ELITE_GEO = bossGeo(1, false)), propMat)); const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); }
+  if (def.extra) addKit(g, extraKit(def.extra));
+  if (def.elite) { addKit(g, ELITE_GEO || (ELITE_GEO = bossKit(1, false))); const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); }
   if (kind && def.style !== 'meaner') {
     const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m);
     const k = new T.Mesh(squiggleGeo, glossy(0xd8161a)); k.position.y = -0.35; k.rotation.y = 0.5; k.scale.x = -1; g.add(k);
-    g.add(new T.Mesh(bossGeo(def.style ? 1 : tier, kind === 'final'), propMat));
+    addKit(g, bossKit(def.style ? 1 : tier, kind === 'final'));
   }
   if (def.style) addStyle(g, def, mat);
   if (def.bun) { // a mini Big Bun
@@ -1535,10 +1571,11 @@ function makeDogMesh(def, kind, tier) {
   if (kind === 'final') {
     for (const s of [-1, 1]) {
       const bun = new T.Mesh(GEO.cap, std(0xd9a55a, 0.55, 0)); bun.scale.set(0.9, 1.02, 1.5); bun.position.set(s * 0.36, 0.72, -0.08); bun.castShadow = true; g.add(bun);
-      mesh(GEO.cyl, std(0x1a2436, 0.2, 0.95), s * 0.95, 0.95, 0.1, 0.22, 0.6, 0.22, g);
-      const b = makeBottle(s < 0 ? 'k' : 'm', 4.2); b.position.set(s * 0.95, 1.24, 0.1); g.add(b); (g.userData.bottles = g.userData.bottles || []).push(b);
-      const nz = mesh(GEO.cylLo, std(0xdfe6ee, 0.12, 1), s * 0.95, 1.05, 0.38, 0.07, 0.4, 0.07, g); nz.rotation.x = Math.PI / 2;
-      mesh(GEO.sphere, glow(s < 0 ? 0xff2a1a : 0xffc21a, 3), s * 0.95, 1.05, 0.6, 0.05, 0.05, 0.05, g);
+      const mg = new T.Group(); g.add(mg); (g.userData.items = g.userData.items || []).push({ m: mg, par: g, c: new T.Vector3(s * 0.95, 1.1, 0.2), r: 0.36, hp: 14, tag: 'mach' + s });
+      mesh(GEO.cyl, std(0x1a2436, 0.2, 0.95), s * 0.95, 0.95, 0.1, 0.22, 0.6, 0.22, mg);
+      const b = makeBottle(s < 0 ? 'k' : 'm', 4.2); b.position.set(s * 0.95, 1.24, 0.1); mg.add(b); (g.userData.bottles = g.userData.bottles || []).push(b);
+      const nz = mesh(GEO.cylLo, std(0xdfe6ee, 0.12, 1), s * 0.95, 1.05, 0.38, 0.07, 0.4, 0.07, mg); nz.rotation.x = Math.PI / 2;
+      mesh(GEO.sphere, glow(s < 0 ? 0xff2a1a : 0xffc21a, 3), s * 0.95, 1.05, 0.6, 0.05, 0.05, 0.05, mg);
     }
   }
   return { g, mat, body };
@@ -1560,13 +1597,13 @@ function spawnDog(type, opt = {}) {
 }
 const v3 = new T.Vector3();
 let hitPow = 0; // 0 = fists ... 1 = the best gun: stronger weapons tear bigger holes
-function gouge(body, tint, hx, hy, hz, pow) { // carve a crater out of a sausage body, exposing the meat underneath
+function gouge(body, tint, hx, hy, hz, pow, kk = 1) { // carve a crater out of a sausage body, exposing the meat underneath
   if (!body.userData.own) { body.geometry = GEO.body.clone(); body.userData.own = true; }
   body.updateWorldMatrix(true, false); v3.set(hx, hy, hz); body.worldToLocal(v3);
   const geo = body.geometry, pos = geo.attributes.position, col = geo.attributes.color, n = pos.count;
   let bi = 0, bd = 1e9;
   for (let i = 0; i < n; i++) { const dx = pos.getX(i) - v3.x, dy = pos.getY(i) - v3.y, dz = pos.getZ(i) - v3.z, q = dx * dx + dy * dy + dz * dz; if (q < bd) { bd = q; bi = i; } }
-  const cx = pos.getX(bi), cy = pos.getY(bi), cz = pos.getZ(bi), R = (0.1 + 0.15 * pow) * rand(0.85, 1.15), depth = (0.045 + 0.1 * pow) * rand(0.85, 1.15);
+  const cx = pos.getX(bi), cy = pos.getY(bi), cz = pos.getZ(bi), R = (0.1 + 0.15 * pow) * rand(0.85, 1.15) * kk, depth = (0.045 + 0.1 * pow) * rand(0.85, 1.15) * kk;
   const tr = Math.max(0.03, tint.r), tg = Math.max(0.03, tint.g), tb = Math.max(0.03, tint.b);
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), dist = Math.hypot(x - cx, y - cy, z - cz);
@@ -1598,19 +1635,20 @@ function bloodStain(body, tint, n) { // spatter big blood patches across a body
   col.needsUpdate = true;
 }
 function juice(x, y, z, ux, uz, n) { // greasy juice squirting out
-  for (let k = 0; k < n; k++) drop(x, y, z, ux * rand(0, 4) + rand(-2, 2), rand(1, 4.5), uz * rand(0, 4) + rand(-2, 2), k % 3 ? 0xe8b070 : 0xb00a12, 1.1, rand(0.025, 0.05), 15, 0.5);
+  for (let k = 0; k < n; k++) drop(x, y, z, ux * rand(0, 4) + rand(-2, 2), rand(1, 4.5), uz * rand(0, 4) + rand(-2, 2), k % 3 ? 0x8a3418 : 0x6e050b, 1.1, rand(0.025, 0.05), 15, 0.5);
 }
 function dent(d, hx, hy, hz) {
   chunk(hx, hy, hz, d.def.color, 1 + Math.round(hitPow * 3), 3.5 + hitPow * 3, Math.min(1.3, d.sc));
-  const body = d.body; if (!body || G.time - (d.lastW || -1) < 0.09) return; d.lastW = G.time;
-  const c = gouge(body, d.mat.color, hx, hy, hz, hitPow);
-  if ((d.leaks = d.leaks || []).length < 4) d.leaks.push({ x: c.x, y: c.y, z: c.z, t: rand(3, 5.5), e: 0, s: rand(0.3) });   // and it bleeds for a while
+  const big = d.boss || d.def.elite, body = d.body; if (!body || G.time - (d.lastW || -1) < (big ? 0.03 : 0.09)) return; d.lastW = G.time;
+  const c = gouge(body, d.mat.color, hx, hy, hz, hitPow, big ? Math.max(0.42, 1.5 / d.sc) : 1);   // bosses only get a small dent per shot
+  if (Math.random() < 0.3) bloodStain(body, d.mat.color, 1);
+  if ((d.leaks = d.leaks || []).length < (big ? 8 : 5)) d.leaks.push({ x: c.x, y: c.y, z: c.z, t: rand(3, 5.5), e: 0, s: rand(0.3) });   // and it bleeds for a while
 }
 function hitCorpse(c, hx, hy, hz, ux, uz) { // bodies on the floor can be shot up too
   if (c.shred !== undefined) return;
   if (G.time - (c.lastW || -1) > 0.09) { c.lastW = G.time; gouge(c.g.children[0], c.mat.color, hx, hy, hz, hitPow); }
   juice(hx, hy, hz, ux, uz, 3 + Math.round(hitPow * 4)); chunk(hx, hy, hz, c.col, 1 + Math.round(hitPow * 2), 3, Math.min(1.2, c.sc));
-  if (Math.random() < 0.4) splat(c.x + ux * rand(0.5, 1.6), c.y, c.z + uz * rand(0.5, 1.6), rand(0.5, 1), c.gold ? 0xd9a400 : 0xb00a12, false, Math.atan2(ux, uz), rand(1.5, 2.5));
+  if (Math.random() < 0.4) splat(c.x + ux * rand(0.5, 1.6), c.y, c.z + uz * rand(0.5, 1.6), rand(0.5, 1), c.gold ? 0xd9a400 : c.silver ? 0x8794a6 : 0xb00a12, false, Math.atan2(ux, uz), rand(1.5, 2.5));
   c.anim = null; c.rest = false; c.thrown = false; c.vx += ux * 2.5; c.vz += uz * 2.5; c.vy = Math.max(c.vy, 2.2 + hitPow * 2); c.wx = rand(-8, 8); c.wz = rand(-5, 5);
 }
 function rayCorpse(ox, oy, oz, dx, dy, dz, range) {
@@ -1622,8 +1660,9 @@ function damageDog(d, amt, hx, hy, hz) {
   if (d.hp <= 0 || d.state === 'dying') return;
   const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   if (hx === undefined) { hx = d.x - ux * d.r; hz = d.z - uz * d.r; hy = d.y + d.off + rand(0.4, 1.3) * d.sc; }
-  d.hp -= amt; d.flash = 0.07; d.mat.emissive.setRGB(1.2, 1.2, 1.2); dent(d, hx, hy, hz);
-  for (let k = 0; k < 10; k++) drop(hx, hy, hz, ux * rand(1, 6) + rand(-1.5, 1.5), rand(0.5, 4.5), uz * rand(1, 6) + rand(-1.5, 1.5), BLOOD(), 1.2, rand(0.03, 0.055), 15, 0.45);
+  d.hp -= amt; d.flash = 0.07; d.mat.emissive.setRGB(1.2, 1.2, 1.2); dent(d, hx, hy, hz); knockItems(d, hx, hy, hz, ux, uz);
+  if (d.boss || d.def.elite) { for (let k = 0; k < 16; k++) drop(hx, hy, hz, ux * rand(-2, 5) + rand(-3, 3), rand(0, 6), uz * rand(-2, 5) + rand(-3, 3), BLOOD(), 1.6, rand(0.04, 0.08), 15, 1); splat(hx + rand(-1.2, 1.2), d.y, hz + rand(-1.2, 1.2), rand(0.5, 1.2), BLOOD()); }   // bosses bleed buckets
+  for (let k = 0; k < 10; k++) drop(hx, hy, hz, ux * rand(1, 6) + rand(-1.5, 1.5), rand(0.5, 4.5), uz * rand(1, 6) + rand(-1.5, 1.5), BLOOD(), 1.2, rand(0.03, 0.055), 15, 0.85);
   for (let k = 0; k < 12; k++) drop(hx, hy, hz, ux * rand(6, 14) + rand(-2.5, 2.5), rand(-0.5, 3), uz * rand(6, 14) + rand(-2.5, 2.5), 0x6e050b, 0.45, rand(0.01, 0.02), 8, 0.12);   // a fine mist out the back   // spray out the far side
   if (Math.random() < 0.3) splat(d.x + ux * rand(1.5, 3.5), d.y, d.z + uz * rand(1.5, 3.5), rand(0.5, 1), BLOOD(), false, Math.atan2(ux, uz) + rand(-0.5, 0.5), rand(2, 3.4));
   if (G.state === 'play' && l < 2.6 && Math.random() < 0.35) gore(1);
@@ -1641,12 +1680,12 @@ function shredValue(c) { SHRED.queue.push({ t: 0.35 + rand(0.3), val: c.val, gol
 function addCorpse(c) { if (corpses.length >= CORPSE_MAX) { const o = corpses.shift(); shredValue(o); freeCorpse(o); } scene.add(c.g); corpses.push(c); }   // too many bodies: the cleaning bots take the oldest
 function makeCorpse(g, mat, x, y, z, vx, vy, vz, sc, col, val, gold, ry) {
   g.rotation.order = 'YXZ';
-  return { g, mat, x, y, z, vx, vy, vz, sc, col, val, gold, rest: false, spurt: gold ? 0 : rand(2.4, 3.6), sdir: rand(6.28), noGrab: 0.25, thrown: false, rx: rand(-0.4, 0.4), ry, rz: rand(-0.4, 0.4), wx: rand(4, 9) * (Math.random() < 0.5 ? -1 : 1), wz: rand(-4, 4), jig: 0 };
+  return { g, mat, x, y, z, vx, vy, vz, sc, col, val, gold, rest: false, spurt: gold ? 0 : rand(4, 6.5), sdir: rand(6.28), noGrab: 0.25, thrown: false, rx: rand(-0.4, 0.4), ry, rz: rand(-0.4, 0.4), wx: rand(4, 9) * (Math.random() < 0.5 ? -1 : 1), wz: rand(-4, 4), jig: 0 };
 }
-function spawnCorpse(x, y, z, vx, vy, vz, sc, color, val, gold) { // a fresh body; the golden ones come out of bosses
-  const g = new T.Group(), mat = gold ? glossy(0xffc21a, { emissive: new T.Color(0x4a3200) }) : sausageMat(color);
+function spawnCorpse(x, y, z, vx, vy, vz, sc, color, val, gold, silver) { // a fresh body; golden ones come out of bosses, silver ones out of mini bosses
+  const g = new T.Group(), mat = gold ? glossy(0xffc21a, { emissive: new T.Color(0x4a3200) }) : silver ? new T.MeshStandardMaterial({ color: 0xe3eaf2, roughness: 0.16, metalness: 1, envMapIntensity: 2.2 }) : sausageMat(color);
   const b = new T.Mesh(GEO.body, mat); b.castShadow = true; g.add(b, new T.Mesh(FACE.dead, faceMat));
-  addCorpse(makeCorpse(g, mat, x, y, z, vx, vy, vz, sc, gold ? 0xffc21a : color, val, gold, rand(6.28)));
+  const c = makeCorpse(g, mat, x, y, z, vx, vy, vz, sc, gold ? 0xffc21a : silver ? 0xc8d0da : color, val, gold, rand(6.28)); if (silver) { c.silver = true; c.spurt = 0; } addCorpse(c);
 }
 const D90 = Math.PI / 2, POSE = {}; let deathN = Math.floor(Math.random() * 17);
 const landE = e => e < 0.82 ? Math.pow(e / 0.82, 2) : 1 - Math.sin((e - 0.82) / 0.18 * Math.PI) * 0.07, arcE = e => Math.sin(Math.PI * clamp(e, 0, 1)), part = (e, a, b) => clamp((e - a) / (b - a), 0, 1);
@@ -1695,6 +1734,7 @@ function killDog(d) {
     co.vx = co.vy = co.vz = 0; co.rx = co.rz = 0; co.ry = co.anim.ry0;
   }
   addCorpse(co);
+  if (d.def.elite) { SFX.pop(); for (let k = 0; k < 6; k++) spawnCorpse(d.x + rand(-0.6, 0.6), cy + rand(1), d.z + rand(-0.6, 0.6), rand(-5, 5), rand(5, 10), rand(-5, 5), 0.8, 0, Math.round(15 * (1 + 0.25 * (G.wave - 1)) * moneyMult()), false, true); }   // six silver franks
 }
 /* ---------- boss death: slump, fall on its face, bleed out, sink, and a fountain of golden franks ---------- */
 const pools = [];
@@ -1718,12 +1758,13 @@ function bossDying(d, dt) {
     const s = lerp(0.3, 0, fall); g.scale.set(sc * (1 + 0.2 * (s / 0.3)), sc * (1 - s), sc * (1 + 0.2 * (s / 0.3)));
   }
   if (t >= 1.9 && !d.thud) { // the thud, and the pool starts to spread
-    d.thud = true; SFX.boom(); SFX.thump(); d.pool = addPool(cx, cz, 0x4a0306); d.pool2 = addPool(cx + rand(-1, 1) * sc * 0.5, cz + rand(-1, 1) * sc * 0.5, 0x8a6200);
-    for (let k = 0; k < 40; k++) drop(cx + rand(-1, 1) * sc, 0.4, cz + rand(-1, 1) * sc, rand(-7, 7), rand(2, 9), rand(-7, 7), k % 4 ? 0xb00a12 : 0xd9a400, 1.4, rand(0.06, 0.12), 15, 0.7);
-    for (let k = 0; k < 7; k++) { const a = rand(6.28), r = rand(1, 2.6) * sc; splat(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r, rand(1.6, 3.4), k % 3 ? 0xb00a12 : 0xd9a400, false, Math.PI / 2 - a, rand(1.5, 2.6)); }
+    d.thud = true; SFX.boom(); SFX.thump();
+    for (let k = 0; k < 8; k++) { const a = rand(6.28), r = k ? rand(0.3, 1.3) * sc : 0; splat(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r, sc * rand(1.5, 2.4) * (k ? 0.75 : 1.6), k % 2 ? 0x3a0205 : 0x4a0306, false, undefined, undefined, rand(7, 14)); }   // thick blood creeping slowly outward, lobe by lobe
+    for (let k = 0; k < 40; k++) drop(cx + rand(-1, 1) * sc, 0.4, cz + rand(-1, 1) * sc, rand(-7, 7), rand(2, 9), rand(-7, 7), BLOOD(), 1.4, rand(0.06, 0.12), 15, 1);
+    for (let k = 0; k < 7; k++) { const a = rand(6.28), r = rand(1, 2.6) * sc; splat(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r, rand(1.6, 3.4), BLOOD(), false, Math.PI / 2 - a, rand(1.5, 2.6)); }
     chunk(cx, 1, cz, d.def.color, 26, 9, 1.5);
   }
-  if (d.pool) { const e = smooth((t - 1.9) / 2.6); d.pool.scale.setScalar(Math.max(0.01, sc * 1.9 * e)); d.pool2.scale.setScalar(Math.max(0.01, sc * 1.1 * smooth((t - 2.4) / 2.6))); }
+  if (d.thud && Math.random() < dt * 22) drop(cx + rand(-1, 1) * sc * 0.8, 0.3 + rand(0.6), cz + rand(-1, 1) * sc * 0.8, rand(-2, 2), rand(0.5, 3.5), rand(-2, 2), BLOOD(), 1.4, rand(0.05, 0.09), 15, 1);   // still welling out of it
   const sink = smooth((t - 3.3) / 2.5);                                                    // it slowly sinks into the puddle
   g.position.set(d.x, d.y + 0.3 * sc * fall - sink * sc * 0.75, d.z);
   if (sink > 0 && sink < 1 && Math.random() < 0.3) drop(cx + rand(-1, 1) * sc, 0.1, cz + rand(-1, 1) * sc, rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5), 0xb00a12, 0.8, 0.05, 15, 0);
@@ -1731,7 +1772,7 @@ function bossDying(d, dt) {
     if (G.level === 'main' && G.paidBoss !== G.wave && (d.spout = (d.spout || 0) + dt) > 0.07 && (d.spouted || 0) < 16) {
       d.spout = 0; d.spouted = (d.spouted || 0) + 1; SFX.pop();
       spawnCorpse(cx + rand(-0.5, 0.5), 0.6, cz + rand(-0.5, 0.5), rand(-4.5, 4.5), rand(12, 19), rand(-4.5, 4.5), 0.8, 0, Math.round(d.val * 8 * moneyMult()), true);
-      for (let k = 0; k < 3; k++) drop(cx, 0.3, cz, rand(-3, 3), rand(6, 13), rand(-3, 3), 0xd9a400, 1.2, 0.06, 15, 0.4);
+      for (let k = 0; k < 3; k++) drop(cx, 0.3, cz, rand(-3, 3), rand(6, 13), rand(-3, 3), BLOOD(), 1.2, 0.06, 15, 1);
     }
     if (t >= 7.2 || G.level !== 'main') { G.paidBoss = G.wave; if (d.boss === 'final') G.keyPos = { x: cx, z: cz }; removeDog(d); d.mat.dispose(); if (d.body.userData.own) d.body.geometry.dispose(); }
   }
@@ -1773,8 +1814,8 @@ function updateCorpses(dt) {
     }
     if (c.spurt > 0) { // the body keeps pumping it out in weakening spurts
       c.spurt -= dt;
-      if ((c.sq = (c.sq || 0) - dt) <= 0) { c.sq = 0.3; const p = Math.min(1, c.spurt / 2), cs = Math.cos(c.sdir), sn = Math.sin(c.sdir); for (let k = 0; k < 9; k++) drop(c.x, c.y + 0.1, c.z, cs * rand(1.5, 5) * p + rand(-0.5, 0.5), rand(2, 5.5) * p + 0.5, sn * rand(1.5, 5) * p + rand(-0.5, 0.5), BLOOD(), 1.5, rand(0.03, 0.06), 15, 0.85); }
-      if (Math.random() < dt * 14) drop(c.x + rand(-0.3, 0.3), c.y, c.z + rand(-0.3, 0.3), rand(-0.6, 0.6), rand(0.2, 1.2), rand(-0.6, 0.6), BLOOD(), 1, rand(0.02, 0.04), 15, 0.7);
+      if ((c.sq = (c.sq || 0) - dt) <= 0) { c.sq = 0.3; const p = Math.min(1, c.spurt / 2), cs = Math.cos(c.sdir), sn = Math.sin(c.sdir); for (let k = 0; k < 9; k++) drop(c.x, c.y + 0.1, c.z, cs * rand(1.5, 5) * p + rand(-0.5, 0.5), rand(2, 5.5) * p + 0.5, sn * rand(1.5, 5) * p + rand(-0.5, 0.5), BLOOD(), 1.5, rand(0.03, 0.06), 15, 1); }
+      if (Math.random() < dt * 14) drop(c.x + rand(-0.3, 0.3), c.y, c.z + rand(-0.3, 0.3), rand(-0.6, 0.6), rand(0.2, 1.2), rand(-0.6, 0.6), BLOOD(), 1, rand(0.02, 0.04), 15, 1);
     }
     if (!c.rest) {
       c.vy -= 20 * dt;
@@ -1790,7 +1831,7 @@ function updateCorpses(dt) {
       if (shieldUp() && !c.thrown) zonePush(c, 0.4);
       if (c.y < gy) {
         c.y = gy; c.vy = -c.vy * 0.3; c.vx *= 0.6; c.vz *= 0.6; c.wx *= 0.5; c.wz *= 0.5; c.jig = 0.5;
-        if (Math.abs(c.vy) < 1.6 && Math.hypot(c.vx, c.vz) < 0.8) { c.rest = true; c.thrown = false; c.vx = c.vy = c.vz = 0; c.rx = Math.PI / 2; c.rz = rand(-0.15, 0.15); if (!c.gold) { splat(c.x, c.y, c.z, rand(2.6, 3.9) * c.sc, 0x4a0306, false, undefined, undefined, 5); splat(c.x + rand(-0.2, 0.2), c.y, c.z + rand(-0.2, 0.2), rand(0.7, 1.1) * c.sc, BLOOD()); } }
+        if (Math.abs(c.vy) < 1.6 && Math.hypot(c.vx, c.vz) < 0.8) { c.rest = true; c.thrown = false; c.vx = c.vy = c.vz = 0; c.rx = Math.PI / 2; c.rz = rand(-0.15, 0.15); if (!c.gold && !c.silver) { splat(c.x, c.y, c.z, rand(2.6, 3.9) * c.sc, 0x4a0306, false, undefined, undefined, 5); splat(c.x + rand(-0.2, 0.2), c.y, c.z + rand(-0.2, 0.2), rand(0.7, 1.1) * c.sc, BLOOD()); } }
       }
     } else if (c.jig <= 0) continue;
     const j = c.jig > 0 ? Math.sin(c.jig * 40) * c.jig * 0.3 : 0;
@@ -1802,15 +1843,16 @@ function clearDogs() { for (const d of dogs) { scene.remove(d.g); if (d.bar) sce
 const v1 = new T.Vector3(), v2 = new T.Vector3(), fwd = new T.Vector3();
 function updateDogs(dt) {
   const doomed = [], locked = shieldUp();
+  const pUp0 = G.level === 'main' && (P.y > 3.4 || (P.y > 2.2 && P.z < -19.9 && Math.abs(P.x) > 12)), pStair = P.z < -19.9 && Math.abs(P.x) > 11.5 && Math.abs(P.x) < 34.5 ? Math.sign(P.x) : 0;   // is the player upstairs, or on a staircase?
   for (let i = 0; i < dogs.length; i++) {
-    const d = dogs[i], g = d.g, def = d.def; d.t += dt; d.off = 0;
+    const d = dogs[i], g = d.g, def = d.def, gunK = d.noGun ? 0 : def.gun; d.t += dt; d.off = 0;
     if (d.flash > 0) { d.flash -= dt; if (d.flash <= 0) d.mat.emissive.setRGB(0, 0, 0); }
     else if (def.bomb) { const p = 0.5 + 0.5 * Math.sin(d.t * 12); d.mat.emissive.setRGB(0.9 * p, 0.12 * p, 0); }
     if (d.cook > 0.35 && Math.random() < dt * 5) drop(d.x + rand(-0.2, 0.2), d.y + d.off + d.h, d.z + rand(-0.2, 0.2), 0, rand(1, 2), 0, 0x24262a, 1, 0.06, -1.2, 0);   // still smoking
     if (d.leaks) for (let q = d.leaks.length - 1; q >= 0; q--) { // wounds dribble a trail behind them
       const L = d.leaks[q]; if ((L.t -= dt) <= 0) { d.leaks.splice(q, 1); continue; }
-      if ((L.e -= dt) <= 0) { L.e = 0.07; v3.set(L.x * 1.06, L.y, L.z * 1.06); d.body.localToWorld(v3); const ox = v3.x - d.x, oz = v3.z - d.z, ol = Math.hypot(ox, oz) || 1; drop(v3.x, v3.y, v3.z, ox / ol * 1.2 + rand(-0.4, 0.4), rand(-0.5, 0.8), oz / ol * 1.2 + rand(-0.4, 0.4), BLOOD(), 1.3, rand(0.02, 0.04), 15, 0.75);
-        if ((L.s -= 0.07) <= 0) { L.s = 0.45; for (let k = 0; k < 6; k++) drop(v3.x, v3.y, v3.z, ox / ol * rand(2.5, 5.5) + rand(-0.6, 0.6), rand(1.5, 4), oz / ol * rand(2.5, 5.5) + rand(-0.6, 0.6), BLOOD(), 1.4, rand(0.025, 0.05), 15, 0.8); } }   // it comes out in pulses
+      if ((L.e -= dt) <= 0) { L.e = 0.07; v3.set(L.x * 1.06, L.y, L.z * 1.06); d.body.localToWorld(v3); const ox = v3.x - d.x, oz = v3.z - d.z, ol = Math.hypot(ox, oz) || 1; drop(v3.x, v3.y, v3.z, ox / ol * 1.2 + rand(-0.4, 0.4), rand(-0.5, 0.8), oz / ol * 1.2 + rand(-0.4, 0.4), BLOOD(), 1.3, rand(0.02, 0.04), 15, 1);
+        if ((L.s -= 0.07) <= 0) { L.s = 0.45; for (let k = 0; k < 6; k++) drop(v3.x, v3.y, v3.z, ox / ol * rand(2.5, 5.5) + rand(-0.6, 0.6), rand(1.5, 4), oz / ol * rand(2.5, 5.5) + rand(-0.6, 0.6), BLOOD(), 1.4, rand(0.025, 0.05), 15, 1); } }   // it comes out in pulses
     }
     if (d.state === 'dying') { bossDying(d, dt); continue; }
     if (d.state === 'rise') riseBoss(d, dt);
@@ -1829,16 +1871,26 @@ function updateDogs(dt) {
       }
     } else {
       const dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
-      let mx = 0, mz = 0; const reach = d.r + (d.boss ? 1.2 : 0.9), flee = def.flee, away = flee || (def.gun && dist < [0, 10, 7, 12][def.gun]);
+      let mx = 0, mz = 0; const reach = d.r + (d.boss ? 1.2 : 0.9), flee = def.flee, away = flee || (gunK && dist < [0, 10, 7, 12][gunK]);
       if (away) {
         if (!flee || dist < 16) { mx = -ux; mz = -uz; } else { d.wa += rand(-1, 1) * dt * 3; mx = Math.sin(d.wa) * 0.5; mz = Math.cos(d.wa) * 0.5; }
         const ex = HX - 2.5 - Math.abs(d.x), ez = HZ - 2.5 - Math.abs(d.z);
         if (ex < 3) mx -= Math.sign(d.x) * (3 - ex) / 3 * 1.6;
         if (ez < 3) mz -= Math.sign(d.z) * (3 - ez) / 3 * 1.6;
         const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-      } else if (def.gun && dist < [0, 18, 12, 20][def.gun]) { mx = -uz * d.strafe * 0.6; mz = ux * d.strafe * 0.6; if (Math.random() < dt * 0.3) d.strafe = -d.strafe; }
+      } else if (gunK && dist < [0, 18, 12, 20][gunK]) { mx = -uz * d.strafe * 0.6; mz = ux * d.strafe * 0.6; if (Math.random() < dt * 0.3) d.strafe = -d.strafe; }
       else if (dist > reach * 0.85) { mx = ux; mz = uz; }
+      let nav = false; const pUp = pUp0 && !flee && !gunK, onStairs = d.z < -19.9 && Math.abs(d.x) > 11.5 && Math.abs(d.x) < 34.2 && d.y > 0.03, top = d.y > BAL_H - 0.6 && !onStairs;
+      if (!pUp) d.stairs = 0;
+      else if (onStairs && pStair === Math.sign(d.x)) { if (dist > reach * 0.85) { mx = ux; mz = uz; } nav = true; }   // you are on the same staircase
+      else if (!top && (onStairs ? P.y > d.y - 1 : P.y > d.y + 1.5)) { // you are upstairs: walk to the nearest staircase and climb it, step by step
+        const sx = d.stairs || (d.stairs = Math.abs(d.x) > 4 ? Math.sign(d.x) : (P.x < 0 ? -1 : 1));
+        const tx = onStairs || (Math.abs(d.x - sx * 11) < 1.3 && Math.abs(d.z + 23) < 2.2) ? sx * 37 : sx * 11, wx = tx - d.x, wz = -23 - d.z, wl = Math.hypot(wx, wz) || 1; mx = wx / wl; mz = wz / wl; nav = true;
+      } else if (top && d.z < 15.5 && Math.abs(d.x) > 33 && !(Math.abs(P.x) > 33.5 && P.x * d.x > 0 && P.z < 17)) { // up on a side balcony while you are elsewhere up here: follow it round to the bridge
+        const wx = Math.sign(d.x) * 39 - d.x, wz = 21 - d.z, wl = Math.hypot(wx, wz) || 1; mx = wx / wl; mz = wz / wl; nav = true;
+      }
       if (d.stun > 0) { d.stun -= dt; mx = 0; mz = 0; }
+      const ox = d.x, oz = d.z;
       if (d.kx || d.kz) { d.x += d.kx * dt; d.z += d.kz * dt; const kd = Math.max(0, 1 - 7 * dt); d.kx *= kd; d.kz *= kd; }
       d.flinch = Math.max(0, d.flinch - dt * 5);
       // hop: squash on the ground, stretch in the air, travel mostly while airborne
@@ -1863,22 +1915,25 @@ function updateDogs(dt) {
       }
       if (locked && d.y < BAL_H - 1) zonePush(d, d.r);
       d.x = clamp(d.x, -HX + d.r + 0.2, HX - d.r - 0.2); d.z = clamp(d.z, -HZ + d.r + 0.2, HZ - d.r - 0.2);
+      if (d.y > 3.2 && P.y > d.y - 2 && groundAt(d.x, d.z, d.y) < d.y - 1.2) { // up top with you: the railing holds them in (they only go over it to drop down after you)
+        if (groundAt(d.x, oz, d.y) >= d.y - 1.2) d.z = oz; else if (groundAt(ox, d.z, d.y) >= d.y - 1.2) d.x = ox; else { d.x = ox; d.z = oz; }
+      }
       const gy = groundAt(d.x, d.z, d.y);
       if (gy < d.y - 0.7) { d.state = 'air'; d.vx = mx * d.speed; d.vz = mz * d.speed; d.vy = 0; d.y += d.off; } else d.y = gy;
-      if (flee) { if (mx || mz) g.rotation.y = Math.atan2(mx, mz); } else g.rotation.y = Math.atan2(dx, dz);
+      if (flee || (nav && dist > 4)) { if (mx || mz) g.rotation.y = Math.atan2(mx, mz); } else g.rotation.y = Math.atan2(dx, dz);
       g.rotation.x = ((mx || mz) ? 0.12 * s : 0) - d.flinch * 0.4 + hurt * 0.3; g.rotation.z = Math.sin(d.t * 50) * d.flinch * 0.08 + hurt * (0.22 + 0.2 * Math.sin(d.t * 5.5)) * (d.strafe || 1);
       const sq = 0.8 + 0.34 * s, wd = 1.12 - 0.17 * s; g.scale.set(d.sc * wd, d.sc * sq, d.sc * wd);
-      d.jumpCd -= dt; // leap up to the balcony (or onto cover) after the player
-      if (!flee && !def.gun && d.jumpCd <= 0 && P.ground && P.y > d.y + 2 && dist < 14) {
+      d.jumpCd -= dt; // a hop up onto cover after you (the stairs are the only way up to the balcony)
+      if (!flee && !gunK && d.jumpCd <= 0 && P.ground && P.y > d.y + 2 && P.y < 3.4 && dist < 8) {
         const t = 1.0; d.vx = dx / t; d.vz = dz / t; d.vy = (P.y - d.y) / t + 10 * t; d.state = 'air'; d.spin = false; d.jumpCd = 3;
       }
       if (def.bomb && dist < 2.3 && Math.abs(P.y - d.y) < 3) { // chili dogs blow up
         hurtPlayer(16 * (1 + 0.04 * G.wave)); SFX.boom(); puff(d.x, d.y + 1, d.z, 0xff7a12, 26, 8, 0.6, 0.3); doomed.push(d);
-      } else if (!flee && !def.gun && !def.bomb && dist < reach && Math.abs(P.y - d.y) < d.h + 0.4) {
+      } else if (!flee && !gunK && !def.bomb && dist < reach && Math.abs(P.y - d.y) < d.h + 0.4) {
         d.atk -= dt;
         if (d.atk <= 0) { d.atk = 1; hurtPlayer(d.dmg); d.hop = 0.25; }
       }
-      if (def.gun) dogGun(d, dt, dist);
+      if (gunK) dogGun(d, dt, dist);
       if (d.boss) bossBrain(d, dt);
     }
     g.position.set(d.x, d.y + d.off, d.z);
@@ -1944,15 +1999,15 @@ function bossBrain(d, dt) {
     if (d.t1 <= 0) { // ketchup + mustard machines take turns
       d.t1 = 0.45; d.side = -(d.side || 1);
       v1.set(d.side * 0.95, 1.05, 0.65); d.g.localToWorld(v1);
-      shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 12 * wm, 16, rand(-0.06, 0.06), 0.36);
+      if (!lost(d, 'mach' + d.side)) shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 12 * wm, 16, rand(-0.06, 0.06), 0.36);
     }
   } else if (d.tier >= 4) { // later bosses carry machine guns
     d.t1 -= dt;
-    if (d.t1 <= 0) { d.t1 = 0.28; d.side = -(d.side || 1); v1.set(d.side * 0.5, 0.6, 0.6); d.g.localToWorld(v1); shoot(v1, 0x9fe8ff, 5 * wm, 20, rand(-0.07, 0.07), 0.24); }
+    if (d.t1 <= 0) { d.t1 = 0.28; d.side = -(d.side || 1); v1.set(d.side * 0.5, 0.6, 0.6); d.g.localToWorld(v1); if (!lost(d, 'gun' + d.side)) shoot(v1, 0x9fe8ff, 5 * wm, 20, rand(-0.07, 0.07), 0.24); }
   }
-  if (fin || d.tier >= 2) { // pickles!
+  if (fin || d.tier >= 2) { // pickles! (unless both launchers have been shot off)
     d.t2 -= dt;
-    if (d.t2 <= 0) {
+    if (d.t2 <= 0 && !(lost(d, 'pick1') && lost(d, 'pick-1'))) {
       d.t2 = fin ? 2.6 : Math.max(1.2, 2.6 - d.tier * 0.3);
       v1.set(d.x, d.y + d.h * 0.7, d.z);
       const n = fin || d.tier >= 3 ? 3 : 1;
@@ -2211,7 +2266,7 @@ function updatePlayer(dt) {
   if (run && P.ground) P.bob += dt * 5;
   const sin = Math.sin(P.yaw), cos = Math.cos(P.yaw), sp = P.dashT > 0 ? 30 : run ? 13.5 : 8.5;
   const nx = P.x + (-sin * mz + cos * mx) * sp * dt, nz = P.z + (-cos * mz - sin * mx) * sp * dt;
-  const stuck = blocked(P.x, P.z, P.y), rail = (x, z) => P.ground && P.y > 3.2 && groundAt(x, z, P.y) < P.y - 1.2;   // railings: jump to hop over
+  const stuck = blocked(P.x, P.z, P.y), curG = groundAt(P.x, P.z, P.y), rail = (x, z) => curG > 3.2 && P.y - curG < 1.6 && groundAt(x, z, P.y) < curG - 1.2;   // railings are solid: a normal jump will not clear them
   if ((stuck || !blocked(nx, P.z, P.y)) && !rail(nx, P.z)) P.x = nx;
   if ((stuck || !blocked(P.x, nz, P.y)) && !rail(P.x, nz)) P.z = nz;
   for (const [px, pz, pr] of PILLARS) {
@@ -2594,7 +2649,7 @@ function buildWave() {
 function spawnNext() {
   const t = G.spawnQ.shift();
   if (t === 'ELITE') {
-    const d = spawnDog(null, { name: ELITE_NAMES[Math.floor(G.wave / 5) % ELITE_NAMES.length], def: { color: 0x8a2a18, hp: 16, speed: 3.5, dmg: 12, val: 14, scale: 2.1, elite: true } });
+    const d = spawnDog(null, { name: ELITE_NAMES[Math.floor(G.wave / 5) % ELITE_NAMES.length], def: { color: 0x8a2a18, hp: 16, speed: 3.5, dmg: 12, val: 3, scale: 2.1, elite: true } });
     addBar(d); showMsg('MINI BOSS: ' + d.name, 2.4); return;
   }
   if (t === 'BOSS') {
@@ -2641,7 +2696,7 @@ function endWave() {
   const worn = envStage > st0; if (worn) { G.flicker = 3.5; SFX.zap(); SFX.power(); }   // every 5 waves the lights flicker and the place gets worse
   if (boss && G.wave === 26 && !G.won) startCollapse();
   else if (boss) showMsg('FACILITY SEEMS TO BE GETTING DAMAGED. KEEP MOVING', worn ? 7 : 3.6);
-  else if (worn) showMsg('THE LIGHTS FLICKER. THE FACILITY IS WEARING DOWN', 7);
+  else if (worn) showMsg('THE FACILITY IS WEARING DOWN', 7);
   if (worn || boss) startWearCine(); else showMsg('WAVE CLEARED: SHIELD DOWN', 2.2);
 }
 function updateWave(dt) {
@@ -2970,7 +3025,7 @@ function begin(fresh) {
   P.wsel = U.weapon; P.ammoBy = {};
   clearDogs(); cans.length = 0; clearCorpses(); SHRED.queue.length = 0;
   for (const b of balls) scene.remove(b.m); balls.length = 0; clearSplats(); chunks.length = 0; G.cine = null; document.body.classList.remove('cine'); hatch.visible = false;
-  for (const g of debris) mainWorld.remove(g); debris.length = 0;
+  for (const g of debris) mainWorld.remove(g); debris.length = 0; for (const o of loose) scene.remove(o.g); loose.length = 0;
   G.keyPhase = 0; G.dialog = false; keyObj.visible = false; hero.visible = false; office.visible = false; show($('contract'), false); fade(0); setLevel('main');
   Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: maxHp(), fuel: 5, ground: true, stam: 100, tired: false, rk: 0, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 });
   G.state = 'play'; G.inBreak = true; G.paused = false; G.deadT = 0; G.isFinal = false;
@@ -3586,7 +3641,7 @@ function frame(now) {
     const t = now / 5000; camera.position.set(Math.sin(t) * 24, 11, 2 + Math.cos(t) * 14); camera.lookAt(0, 5, 0); vm.visible = false; suckVM.visible = false;
   } else if (G.state === 'play' && !G.paused && !G.treeOpen) { update(dt); watchFps(raw); }
   if (G.state !== 'title') updateHud(dt);
-  updateParts(dt); updateDrops(dt); updateSplats(dt); updateChunks(dt); updateJunk(dt); updatePools(dt); animateWorld(now, dt);
+  updateParts(dt); updateDrops(dt); updateSplats(dt); updateChunks(dt); updateJunk(dt); updateLoose(dt); updatePools(dt); animateWorld(now, dt);
   for (const m of tracers) if (m.life > 0) { m.life -= dt; if (m.life <= 0) m.visible = false; }
   renderFrame();
 }
@@ -3634,7 +3689,7 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('look')) { P.pitch = +params.get('look'); P.sucker = false; syncSucker(); updatePlayer(0); for (let i = 0; i < 40; i++) updateSplats(0.05); }
   if (params.has('musictest')) { try { let n = 0; for (const k in ORCH) for (let i = 0; i < 128; i++) { playOrch(ORCH[k], i, A.ctx.currentTime + 0.2 + i * 0.01, 15 / ORCH[k].bpm); n++; } $('err').textContent += 'music ok ' + n + ' steps, ctx ' + A.ctx.state + '\n'; } catch (e) { $('err').textContent += 'MUSIC ERROR ' + e.message + '\n'; } }
   if (params.has('warm')) for (let i = 0; i < 80; i++) animateWorld(performance.now(), 0.05);
-  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + ' level ' + G.level + ' key ' + G.keyPhase + ' collapse ' + collapsing() + ' cine ' + (G.cine ? (G.cine.kind || 'boss') + ' ' + G.cine.t.toFixed(1) : '-') + '\n';
+  if (DEBUG) $('err').textContent += 'wave ' + G.wave + ' stage ' + envStage + ' break ' + G.inBreak + ' P ' + [P.x, P.y, P.z].map(v => v.toFixed(2)).join(' ') + ' hp ' + P.hp.toFixed(0) + ' $' + G.money + ' dogs ' + dogs.length + ' corpses ' + corpses.length + ' cans ' + cans.length + ' carry ' + P.carry.length + ' kills ' + G.kills + ' sold ' + G.sold + ' level ' + G.level + ' key ' + G.keyPhase + ' up ' + dogs.filter(q => q.y > 6.5).length + ' loose ' + loose.length + ' collapse ' + collapsing() + ' cine ' + (G.cine ? (G.cine.kind || 'boss') + ' ' + G.cine.t.toFixed(1) : '-') + '\n';
   window.__game = { G, P, U, dogs, cans, corpses, input };
 }
 })();
