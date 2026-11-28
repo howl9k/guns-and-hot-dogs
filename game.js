@@ -90,6 +90,8 @@ const SFX = {
   dash() { noise(0.18, 0.2, 2600); tone('sine', 500, 900, 0.12, 0.06); },
   click() { tone('square', 520, 780, 0.05, 0.06); },
   step() { noise(0.07, 0.18, 300); },
+  slash() { if (!A.ctx) return; noiseAt(A.ctx.currentTime, 0.17, 0.2, 4200, null, 'highpass'); tone('sine', 2200, 600, 0.16, 0.05); },
+  cut() { noise(0.13, 0.45, 800); tone('sawtooth', 150, 55, 0.13, 0.25); tone('triangle', 2700, 2300, 0.3, 0.035); },
   slide() { if (!A.ctx) return; const t = A.ctx.currentTime, s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain(); s.buffer = A.noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4); s.connect(f); f.connect(g); g.connect(A.master); s.start(t); s.stop(t + 1.5); },
   rustle() { noise(0.12, 0.16, 5200); noise(0.2, 0.1, 3000, 0.1); noise(0.1, 0.12, 6000, 0.28); },
   quake() { noise(1.5, 0.4, 140); tone('sawtooth', 46, 36, 1.4, 0.22); },
@@ -218,7 +220,9 @@ const WEAPONS = [
   { id: 'meatball', name: 'Meatball Launcher', kind: 'lob', dmg: 60, rate: 1.2, mag: 4, reload: 2.4, radius: 4.5 },
   { id: 'mg', name: 'Machine Gun', kind: 'gun', dmg: 11, rate: 12, range: 70, mag: 60, reload: 2.5, spread: 0.025, pellets: 1, sfx: 'mg', col: 0x9fe8ff },
   { id: 'laser', name: 'Hot Sauce Laser', kind: 'beam', dmg: 6, rate: 22, range: 70, mag: 120, reload: 2.6, spread: 0, pellets: 1, pierce: 99, sfx: 'laser', col: 0xff7a1a },
+  { id: 'katana', name: 'Katana', kind: 'melee', dmg: 9, rate: 2.6, range: 3.7, arc: 0.25, multi: 3, slice: true, pow: 0.85 },   // optional: bought off the side of the ketchup pistol
 ];
+const KATANA = WEAPONS.length - 1, KATANA_COST = 1500;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const nice = x => { if (x < 100) return Math.round(x); const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
 const leveled = (key, title, ic, n, base, grow, name, desc) => ({
@@ -266,7 +270,8 @@ const BOSS_NAMES = ['BIG FRANK', 'BIGGER FRANK', 'FRANK THE TANK', 'SIR FRANKS-A
 const SAVE_KEY = 'gunsAndHotDogs1';
 
 /* ======================= STATE ======================= */
-const U = { weapon: 0, dmg: 0, speed: 0, money: 0, health: 0, throw: 0, vac: 0, reload: 0, moves: 0, free: 0 };
+const U = { weapon: 0, dmg: 0, speed: 0, money: 0, health: 0, throw: 0, vac: 0, reload: 0, moves: 0, free: 0, katana: 0, belt: 0 };
+const owns = i => i >= 0 && (i <= U.weapon || (i === KATANA && !!U.katana)), ownedList = () => { const a = []; for (let i = 0; i <= U.weapon; i++) a.push(i); if (U.katana) a.push(KATANA); return a; };
 const G = { state: 'title', paused: false, treeOpen: false, wave: 1, money: 0, inBreak: true, countdown: 0, spawnQ: [], spawnT: 0,
   isFinal: false, finalPending: false, won: false, level: 'main', ends: {}, keyPhase: 0, keyPos: null, cine: null, dialog: false, deadT: 0, kills: 0, sold: 0, time: 0, noSave: false, bossWave: false };
 const P = { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: 100, ground: true, dj: false, fuel: 5, cd: 0, ammo: 0, reload: 0,
@@ -420,7 +425,7 @@ for (const [x, z, w, d] of COVERS) SURF.push({ x0: x - w / 2, x1: x + w / 2, z0:
 const surfH = (s, x) => s.ramp ? s.h * clamp((x - s.xl) / (s.xh - s.xl), 0, 1) : s.h;
 const inSurf = (s, x, z, m = 0) => x >= s.x0 - m && x <= s.x1 + m && z >= s.z0 - m && z <= s.z1 + m;
 let coversOn = false;                                   // barricades only deploy once the hot dogs get guns
-const live = s => !s.cover || coversOn;
+const live = s => (!s.cover || coversOn) && (!s.belt || U.belt > 0);
 function groundAt(x, z, y) { let g = 0; for (const s of SURF) if (live(s) && inSurf(s, x, z)) { const h = surfH(s, x); if (h <= y + 0.6 && h > g) g = h; } return g; }
 function blocked(x, z, y) {
   for (const s of SURF) {
@@ -1075,6 +1080,31 @@ function setLevel(lv) {
   anim.doorL.position.x = -1.1; anim.doorR.position.x = 1.1; room.exL.position.x = -1.6; room.exR.position.x = 1.6; room.wheel.position.x = 0; room.wheel.rotation.z = 0; room.arrow.visible = false; room.hole.visible = true; room.beam.visible = false;
   if (lv === 'main') applyStage(); else { scene.fog.density = 0.006; scene.fog.color.setRGB(0.06, 0.008, 0.008); }
 }
+/* ---------- the conveyor: carries cans from the shredder toward the SELL hole; once it is long enough it sells them for you ---------- */
+const BELT = { z0: 16.9, y: 1.0, len: [0, 3, 5.2, 7.2, 9.05, 9.05, 9.05], spd: [0, 1.4, 1.8, 2.4, 3, 6, 11], g: null, surf: { x0: -1.15, x1: 1.15, z0: 16.9, z1: 16.9, h: 1.0, solid: true, belt: true },
+  tex: canvasTex(128, 128, (g) => { g.fillStyle = '#0b0e14'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#1e2a40'; g.lineWidth = 9; for (let y = -20; y < 150; y += 42) { g.beginPath(); g.moveTo(8, y + 30); g.lineTo(64, y); g.lineTo(120, y + 30); g.stroke(); } g.fillStyle = '#05070a'; g.fillRect(0, 0, 6, 128); g.fillRect(122, 0, 6, 128); }) };
+BELT.tex.wrapS = BELT.tex.wrapT = T.RepeatWrapping; SURF.push(BELT.surf);
+function buildBelt() {
+  if (BELT.g) { mainWorld.remove(BELT.g); BELT.g = null; }
+  const lv = clamp(U.belt, 0, 6), len = BELT.len[lv], z1 = BELT.z0 + len; BELT.surf.z1 = z1; if (!lv) return;
+  const g = BELT.g = new T.Group(), zc = BELT.z0 + len / 2, dk = std(0x141c2b, 0.3, 0.85), fr = std(0x0e1522, 0.25, 0.9), neon = glow(lv >= 5 ? 0xff5ad2 : CYAN, 2.4);
+  solid(box(2.3, 0.16, len, fr, 0, 0.9, zc, g)); BELT.tex.repeat.set(1, len / 1.4);
+  const top = new T.Mesh(new T.PlaneGeometry(2.04, len), new T.MeshStandardMaterial({ map: BELT.tex, roughness: 0.75 })); top.rotation.x = -Math.PI / 2; top.position.set(0, 0.985, zc); top.receiveShadow = true; g.add(top);
+  for (const s of [-1, 1]) { box(0.1, 0.24, len, dk, s * 1.1, 1.06, zc, g); box(0.04, 0.04, len, neon, s * 1.1, 1.2, zc, g); for (let z = BELT.z0 + 0.3; z < z1; z += 2.2) box(0.14, 0.86, 0.14, fr, s * 0.95, 0.43, z, g); }
+  for (const z of [BELT.z0, z1]) { const r = mesh(GEO.cylLo, std(0x8a96a8, 0.25, 0.95), 0, 0.9, z, 0.13, 2.2, 0.13, g); r.rotation.z = Math.PI / 2; }
+  box(0.55, 0.6, 0.7, dk, 1.5, 0.7, BELT.z0 + 0.5, g); box(0.08, 0.08, 0.08, glow(0x2bff88, 4), 1.5, 1.04, BELT.z0 + 0.5, g);                                           // the motor
+  if (lv >= 4) { box(2.5, 0.14, 0.9, fr, 0, 2.1, HZ - 0.5, g); for (const s of [-1, 1]) box(0.14, 1.2, 0.9, fr, s * 1.2, 1.55, HZ - 0.5, g); box(2.5, 0.06, 0.06, neon, 0, 2.03, HZ - 0.94, g); }   // a hood where it feeds the hole
+  else box(2.3, 0.3, 0.1, std(0xffc21a, 0.5, 0.2), 0, 1.1, z1 + 0.05, g);                                                                                               // an end plate: the cans tip off here
+  mainWorld.add(g);
+}
+BRANCHES.push({ key: 'belt', title: 'Conveyor', icon: 'belt', need: () => !!G.ends.job, nodes: [
+  { name: 'Conveyor Belt', cost: 15000, desc: 'A short belt behind the shredder carries your cans toward the SELL hole.' },
+  { name: 'Longer Belt I', cost: 30000, desc: 'Reaches further across the sell zone.' },
+  { name: 'Longer Belt II', cost: 55000, desc: 'Nearly at the wall.' },
+  { name: 'Full Line', cost: 90000, desc: 'Reaches the SELL hole: cans now sell themselves.' },
+  { name: 'Fast Motor', cost: 140000, desc: 'Twice the speed.' },
+  { name: 'Turbo Motor', cost: 220000, desc: 'Nearly twice as fast again.' },
+] });
 function applyStage() {
   envStage = clamp(Math.floor((G.wave - 1) / 5), 0, 8);
   anim.stage.forEach((g, i) => { g.visible = i <= envStage; });
@@ -1142,6 +1172,11 @@ function updateCans(dt) {
     const c = cans[i];
     if (c.noGrab > 0) c.noGrab -= dt;
     if (grabbing && !locked && suckToward(c, vr, P.carry.length < cap)) { P.carry.push({ k: 1, val: c.val, gold: c.gold }); SFX.pickup(); P.gulp = 1; cans[i] = cans[cans.length - 1]; cans.pop(); continue; }
+    if (U.belt && G.level === 'main' && !c.thrown && c.z >= BELT.z0 - 0.15 && c.z < BELT.surf.z1 && Math.abs(c.x) < 1.15 && Math.abs(c.y - (BELT.y + 0.17)) < 0.09 && Math.abs(c.vy) < 2.5) { // riding the conveyor
+      c.z += BELT.spd[U.belt] * dt; c.x = clamp(c.x, -0.85, 0.85); c.y = BELT.y + 0.17; c.vx = c.vy = c.vz = 0; c.rx = c.rz = 0; c.rest = true;
+      if (c.z >= BELT.surf.z1) { if (U.belt >= 4) { sellCan(i); continue; } c.rest = false; c.z = BELT.surf.z1 + 0.12; c.vz = BELT.spd[U.belt]; c.vy = 1.2; }   // sold at the hole, or tipped off the end
+      continue;
+    }
     if (c.rest) continue;
     c.vy -= 20 * dt;
     const hx = HOLE.x - c.x, hy = HOLE.y - c.y, hd = Math.hypot(hx, hy), inZ = c.thrown && c.z > ZONE.z0 && Math.abs(c.x) < ZONE.x1;
@@ -1176,7 +1211,7 @@ function updateCans(dt) {
   SHRED.hot = Math.max(0, SHRED.hot - dt);
   for (let i = SHRED.queue.length - 1; i >= 0; i--) {
     const q = SHRED.queue[i]; q.t -= dt;
-    if (q.t <= 0) { spawnCan(SHRED.x + rand(-0.8, 0.8), 2.3, SHRED.z + 2.6, rand(-2.5, 2.5), rand(2, 4), rand(3, 7), q.val, q.gold, false); SHRED.queue.splice(i, 1); }
+    if (q.t <= 0) { if (U.belt) spawnCan(rand(-0.6, 0.6), 2.1, BELT.z0 + 0.6, rand(-0.3, 0.3), 0.5, rand(0.2, 1), q.val, q.gold, false); else spawnCan(SHRED.x + rand(-0.8, 0.8), 2.3, SHRED.z + 2.6, rand(-2.5, 2.5), rand(2, 4), rand(3, 7), q.val, q.gold, false); SHRED.queue.splice(i, 1); }
   }
 }
 
@@ -1720,12 +1755,66 @@ function animCorpse(c, dt) { // returns true once it has hit the floor
   if (Math.random() < dt * 9) drop(c.x + rand(-0.2, 0.2), c.y + rand(-0.2, 0.3), c.z + rand(-0.2, 0.2), rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), BLOOD(), 1.1, rand(0.03, 0.05), 15, 0.6);
   return e >= 1;
 }
+let slicing = false; // true while a katana swing is landing
+const BONE = 0xe8e2d0, RIB = new T.TorusGeometry(0.19, 0.016, 6, 18, 4.71);
+const INNARDS = (() => { // what is inside a hot dog: a spine, a rib cage, a heart, lungs, a liver, a stomach and a lot of intestine
+  const top = [], bot = [], rib = y => [RIB, MR(0, y, 0, -2.356), BONE];
+  top.push([GEO.cylLo, M4(0, 0.21, -0.13, 0.03, 0.6, 0.03), BONE]); for (let i = 0; i < 6; i++) top.push([GEO.ball, M4(0, -0.06 + i * 0.1, -0.13, 0.04, 0.03, 0.04), BONE]);
+  for (const y of [0.05, 0.16, 0.27, 0.38]) top.push(rib(y));
+  top.push([EYE, M4(0.03, 0.2, 0.04, 0.07, 0.085, 0.065), 0x7a1014], [EYE, M4(0.095, 0.3, 0, 0.07, 0.13, 0.08), 0xd98a8a], [EYE, M4(-0.095, 0.3, 0, 0.07, 0.13, 0.08), 0xd98a8a], [GEO.cylLo, M4(0.02, 0.33, 0.03, 0.018, 0.2, 0.018), 0x9a4a6a]);
+  top.push([new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.05, 0.06, 0.06), new T.Vector3(0.1, -0.06, 0.1), new T.Vector3(0.02, -0.16, 0.12), new T.Vector3(-0.07, -0.1, 0.08), new T.Vector3(-0.05, 0.04, 0.04)]), 20, 0.028, 7), new T.Matrix4(), 0xe0a0a0]);   // a loop of gut hanging out of the cut
+  bot.push([GEO.cylLo, M4(0, -0.2, -0.13, 0.03, 0.62, 0.03), BONE]); for (let i = 0; i < 6; i++) bot.push([GEO.ball, M4(0, 0.08 - i * 0.1, -0.13, 0.04, 0.03, 0.04), BONE]);
+  for (const y of [-0.05, -0.16, -0.27]) bot.push(rib(y));
+  bot.push([EYE, M4(-0.06, -0.1, 0.04, 0.11, 0.06, 0.09), 0x5a1a14], [EYE, M4(0.07, -0.19, 0.04, 0.08, 0.09, 0.07), 0xc86a6a]);
+  for (let i = 0; i < 5; i++) bot.push([TORUS, MR(Math.sin(i * 2.1) * 0.04, -0.12 + i * 0.05, 0.03 + Math.cos(i * 1.7) * 0.03, i * 1.3, 0.12, 0.12, 0.3), i % 2 ? 0xe0a0a0 : 0xd08c8c]);   // coils of intestine, the top one spilling over the edge
+  return { top: merge(top), bot: merge(bot) };
+})();
+const organMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0 }), HALF_LINER = new T.CylinderGeometry(0.215, 0.215, 0.5, 20), linerMat = new T.MeshStandardMaterial({ color: 0x5a0c10, roughness: 0.3, side: T.BackSide });
+const HALF_RIM = new T.RingGeometry(0.2, 0.299, 28).rotateX(-Math.PI / 2), rimMat = new T.MeshStandardMaterial({ color: 0xd98a80, roughness: 0.28, side: T.DoubleSide });
+function halfGeo(src, top) { // one half of a body (dents and all), cut straight across the middle
+  const g = new T.BufferGeometry(), idx = src.index.array, pos = src.attributes.position, out = [];
+  for (let i = 0; i < idx.length; i += 3) { const y = pos.getY(idx[i]) + pos.getY(idx[i + 1]) + pos.getY(idx[i + 2]); if (top ? y > 0 : y <= 0) out.push(idx[i], idx[i + 1], idx[i + 2]); }
+  for (const k of ['position', 'normal', 'uv', 'color']) g.setAttribute(k, src.attributes[k].clone()); g.setIndex(out); return g;
+}
+function organs(x, y, z, n, sc = 1) { // bits of what was inside
+  const cols = [0x7a1014, 0xd98a8a, 0x5a1a14, 0xe0a0a0, BONE, 0x9a4a6a];
+  for (let k = 0; k < n; k++) { if (chunks.length >= CHUNK_MAX) chunks.shift(); const bone = k % 6 === 4; chunks.push({ x, y, z, vx: rand(-4, 4), vy: rand(2, 6), vz: rand(-4, 4), s: (bone ? rand(0.03, 0.05) : rand(0.06, 0.11)) * Math.min(1.4, sc), rx: rand(6), rz: rand(6), w: rand(-12, 12), life: rand(12, 18), col: new T.Color(cols[k % 6]), rest: false }); }
+}
+function splitBody(o) { // two halves fly apart, rib cage and organs showing in the cut
+  const src = o.geo, sr = Math.sin(o.rx), ax = Math.sin(o.ry) * sr, ay = Math.cos(o.rx), az = Math.cos(o.ry) * sr;   // which way its long axis points
+  o.mat.emissive.setRGB(0, 0, 0);
+  for (const top of [true, false]) {
+    const g = new T.Group(), mat = top ? o.mat : o.mat.clone(), m = new T.Mesh(halfGeo(src, top), mat), s = top ? 1 : -1; m.userData.own = true; m.castShadow = true; g.add(m);
+    const ln = new T.Mesh(HALF_LINER, linerMat); ln.position.y = s * 0.25; g.add(ln, new T.Mesh(HALF_RIM, rimMat), new T.Mesh(top ? INNARDS.top : INNARDS.bot, organMat)); if (top) g.add(new T.Mesh(FACE.dead, faceMat));
+    const c = makeCorpse(g, mat, o.x, o.y, o.z, ax * s * 3 + o.px * s * rand(2, 4.5) + rand(-0.6, 0.6), ay * s * 2.5 + (top ? 4.6 : 1.4), az * s * 3 + o.pz * s * rand(2, 4.5) + rand(-0.6, 0.6), o.sc, o.col, Math.max(1, Math.ceil(o.val / 2)), false, o.ry);
+    c.rx = o.rx; c.rz = o.rz || 0; c.half = true; c.cook = o.cook; c.raw = o.raw; c.wx = (top ? 7 : 2.5) * (Math.random() < 0.5 ? -1 : 1); c.wz = rand(-3, 3); c.g.position.set(o.x, o.y, o.z); c.g.rotation.set(c.rx, c.ry, c.rz); c.g.scale.setScalar(o.sc); addCorpse(c);
+  }
+  if (o.own) src.dispose();
+  for (let k = 0; k < 46; k++) { const a = rand(6.28), sp = rand(2, 9); drop(o.x, o.y + rand(-0.1, 0.1), o.z, Math.cos(a) * sp, rand(0, 4.5), Math.sin(a) * sp, BLOOD(), 1.5, rand(0.04, 0.09), 15, 1); }   // a sheet of blood out of the cut
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + rand(0.5); splat(o.x + Math.cos(a) * rand(0.6, 1.6), o.y, o.z + Math.sin(a) * rand(0.6, 1.6), rand(0.8, 1.5) * o.sc, BLOOD(), false, Math.PI / 2 - a, rand(1.8, 3.2)); }
+  splat(o.x, o.y, o.z, 2.6 * o.sc, 0x4a0306, false, undefined, undefined, 4); organs(o.x, o.y, o.z, 7, o.sc); gore(4); SFX.cut(); SFX.splat(); G.hitstop = 0.065; P.rk = Math.min(0.06, P.rk + 0.02); P.bladeBlood = Math.min(0.85, (P.bladeBlood || 0) + 0.3);
+}
+function slashHit(d, dmg) { // a katana cut: a long gash across the body, blood flung along the swing
+  const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, px = -uz * P.side, pz = ux * P.side, by = d.y + d.off;
+  const hx = d.x - ux * d.r, hz = d.z - uz * d.r, hy = clamp(P.y + 1.45, by + 0.35 * d.sc, by + 1.25 * d.sc), big = d.boss || d.def.elite;
+  if (d.body && d.hp > dmg) for (const q of [-0.5, 0.5]) gouge(d.body, d.mat.color, hx + px * q * d.r, hy, hz + pz * q * d.r, 0.3, big ? Math.max(0.42, 1.5 / d.sc) : 1);
+  for (let k = 0; k < 14; k++) drop(hx, hy, hz, px * rand(3, 9) + rand(-1, 1), rand(0, 3.2), pz * rand(3, 9) + rand(-1, 1), BLOOD(), 1.4, rand(0.04, 0.07), 15, 1);
+  P.bladeBlood = Math.min(0.85, (P.bladeBlood || 0) + 0.22); slicePx = px; slicePz = pz; damageDog(d, dmg, hx, hy, hz);
+}
+let slicePx = 1, slicePz = 0;
+function sliceCorpse(c) { // a body on the floor can be cut in two as well
+  const i = corpses.indexOf(c); if (i >= 0) corpses.splice(i, 1); scene.remove(c.g); const b = c.g.children[0];
+  splitBody({ x: c.x, y: c.y, z: c.z, rx: c.rx, ry: c.ry, rz: c.rz, sc: c.sc, geo: b.geometry, own: b.userData.own, mat: c.mat, col: c.col, val: c.val, cook: c.cook, raw: c.raw, px: Math.cos(P.yaw) * P.side, pz: -Math.sin(P.yaw) * P.side });
+}
+function eliteDrop(d, cy) { if (!d.def.elite) return; SFX.pop(); for (let k = 0; k < 6; k++) spawnCorpse(d.x + rand(-0.6, 0.6), cy + rand(1), d.z + rand(-0.6, 0.6), rand(-5, 5), rand(5, 10), rand(-5, 5), 0.8, 0, Math.round(15 * (1 + 0.25 * (G.wave - 1)) * moneyMult()), false, true); }   // six silver franks
 function removeDog(d) { const i = dogs.indexOf(d); if (i >= 0) dogs.splice(i, 1); scene.remove(d.g); if (d.bar) { scene.remove(d.bar); if (G.state === 'play' && d.hp <= 0) showMsg(d.name + ' IS DOWN', 1.8); } }
 function killDog(d) {
   removeDog(d); G.kills++; SFX.scream();
   const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, cy = d.y + d.off + (0.75 + (d.def.lift || 0)) * d.sc;
   bleed(d, 40, true); chunk(d.x, cy, d.z, d.def.color, 7, 5, Math.min(1.5, d.sc)); if (l < 5) gore(l < 2.8 ? 5 : 2);
   for (let k = 0; k < 4; k++) { const a = rand(6.28); splat(d.x + Math.cos(a) * rand(0.4, 1.4), d.y, d.z + Math.sin(a) * rand(0.4, 1.4), rand(0.6, 1.3) * d.sc, BLOOD(), false, Math.PI / 2 - a, rand(1.6, 3)); }   // a burst in every direction
+  organs(d.x, cy, d.z, slicing ? 0 : 3, d.sc);
+  if (slicing) { splitBody({ x: d.x, y: cy, z: d.z, rx: 0, ry: d.g.rotation.y, sc: Math.min(d.sc, 1.5), geo: d.body.geometry, own: d.body.userData.own, mat: d.mat, col: d.def.color, val: Math.max(1, Math.round(d.val * moneyMult())), cook: d.cook, raw: d.raw, px: slicePx, pz: slicePz }); eliteDrop(d, cy); return; }   // the katana cuts them clean in half
   const g = new T.Group(), body = d.body; d.g.remove(body); body.position.set(0, 0, 0); g.add(body, new T.Mesh(FACE.dead, faceMat)); d.mat.emissive.setRGB(0, 0, 0);
   const co = makeCorpse(g, d.mat, d.x, cy, d.z, dx / l * rand(3, 6) + rand(-1, 1), rand(4, 7), dz / l * rand(3, 6) + rand(-1, 1), Math.min(d.sc, 1.5), d.def.color, Math.max(1, Math.round(d.val * moneyMult())), false, d.g.rotation.y);
   co.cook = d.cook; co.raw = d.raw; bloodStain(body, d.mat.color, 2 + Math.floor(rand(3)));
@@ -1734,7 +1823,7 @@ function killDog(d) {
     co.vx = co.vy = co.vz = 0; co.rx = co.rz = 0; co.ry = co.anim.ry0;
   }
   addCorpse(co);
-  if (d.def.elite) { SFX.pop(); for (let k = 0; k < 6; k++) spawnCorpse(d.x + rand(-0.6, 0.6), cy + rand(1), d.z + rand(-0.6, 0.6), rand(-5, 5), rand(5, 10), rand(-5, 5), 0.8, 0, Math.round(15 * (1 + 0.25 * (G.wave - 1)) * moneyMult()), false, true); }   // six silver franks
+  eliteDrop(d, cy);
 }
 /* ---------- boss death: slump, fall on its face, bleed out, sink, and a fountain of golden franks ---------- */
 const pools = [];
@@ -2146,6 +2235,16 @@ function buildSucker() { // level 0 is a bare tube; by level 6 it is a long, fin
   suck.vortex.rotation.x = Math.PI / 2; suck.vortex.position.set(0, 0.1, tip - 1.4); suck.vortex.visible = false; suck.vortex.renderOrder = 7; suckVM.add(suck.vortex);
 }
 buildSucker();
+const katanaGeo = (() => { // a long, slightly curved blade with a pointed tip
+  const g = new T.BoxGeometry(0.034, 0.92, 0.007, 1, 16, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 0.46, t = y / 0.92, tip = Math.max(0, (t - 0.9) / 0.1); p.setXYZ(i, p.getX(i) * (1 - tip * 0.95) + 0.07 * t * t - (p.getX(i) < 0 ? 0 : tip * 0.012), y, p.getZ(i) * (p.getX(i) > 0 ? 0.25 : 1)); }
+  g.computeVertexNormals(); return g;
+})();
+const katanaMat = new T.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.16, metalness: 1, envMapIntensity: 0.85 });
+const slashFx = new T.Mesh(new T.PlaneGeometry(2.9, 1.25), new T.MeshBasicMaterial({ map: canvasTex(512, 220, (g) => { // the bright arc a blade leaves behind
+  for (const [w, a] of [[46, 0.1], [26, 0.25], [10, 0.7], [3, 1]]) { const gr = g.createLinearGradient(20, 0, 492, 0); gr.addColorStop(0, 'rgba(160,220,255,0)'); gr.addColorStop(0.55, 'rgba(210,240,255,' + a + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(24, 150); g.quadraticCurveTo(256, -30, 488, 150); g.stroke(); }
+}), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
+slashFx.position.set(0, -0.1, -1.25); slashFx.renderOrder = 20; slashFx.visible = false; camera.add(slashFx);
 function buildVM() {
   while (vm.children.length) vm.remove(vm.children[0]);
   const W = WEAPONS[P.wsel], w = W.id, tool = new T.Group(); vm.add(tool); hands.tool = tool; hands.bottle = null;
@@ -2177,6 +2276,13 @@ function buildVM() {
     hold(R, 0, 0, 0); tool.rotation.x = -0.75;
     cyy(0.017, 0.16, dark, 0, 0, 0); cyy(0.01, 0.34, chrome, 0, 0.24, 0); b(0.085, 0.05, 0.012, chrome, 0, 0.43, 0);
     for (const x of [-0.034, 0, 0.034]) mesh(new T.CylinderGeometry(0.002, 0.007, 0.17, 8), chrome, x, 0.54, 0, 1, 1, 1, tool);
+  }
+  if (w === 'katana') { // katana: polished blade, brass guard, wrapped grip
+    hold(R, 0, 0, 0); tool.rotation.x = -0.5; const brass = std(0xc8a24a, 0.25, 1);
+    cyy(0.019, 0.27, dark, 0, 0.02, 0); for (let i = 0; i < 7; i++) { const wr = b(0.043, 0.01, 0.043, std(0x8a1418, 0.6, 0), 0, -0.1 + i * 0.037, 0); wr.rotation.y = 0.785; wr.rotation.z = i % 2 ? 0.3 : -0.3; }
+    cyy(0.024, 0.02, brass, 0, -0.125, 0); cyy(0.052, 0.012, brass, 0, 0.165, 0); cyy(0.024, 0.03, brass, 0, 0.186, 0);
+    const bl = new T.Mesh(katanaGeo, katanaMat); bl.position.set(-0.012, 0.2, 0); tool.add(bl); hands.blade = bl;
+    hands.bloodMat = new T.MeshStandardMaterial({ color: 0x6e050b, roughness: 0.12, transparent: true, opacity: 0, depthWrite: false }); const bb = new T.Mesh(katanaGeo, hands.bloodMat); bb.scale.set(1.04, 1, 1.6); bl.add(bb);
   }
   if (w === 'pan') { // frying pan
     hold(R, 0, 0, 0); tool.rotation.x = -0.75;
@@ -2333,6 +2439,14 @@ function updatePlayer(dt) {
   } else if (W.id === 'fists') { // alternate punches
     vm.position.set(0.3 + sw2, -0.3 + sw, -0.5); vm.rotation.set(0, 0, 0);
     hands.R.position.set(0, 0, P.side > 0 ? -k * 0.4 : 0); hands.L.position.set(-0.6, 0, 0.02 + (P.side < 0 ? -k * 0.4 : 0));
+  } else if (W.id === 'katana') { // a wide slash across the screen, from alternate sides
+    P.slashT = Math.max(0, (P.slashT || 0) - dt); const on = P.slashT > 0, p = 1 - P.slashT / 0.3, sd = P.slashDir || 1;
+    const c = on ? Math.sin(Math.min(1, p / 0.42) * Math.PI / 2) : 0, r = on ? smooth((p - 0.5) / 0.5) : 1, arc = Math.sin(c * Math.PI) * (1 - r);
+    vm.position.set(lerp(lerp(0.2 + 0.22 * sd, 0.2 - 0.36 * sd, c), 0.3, r) + sw2, -0.36 + sw + 0.12 * arc, -0.5 - 0.24 * arc);
+    vm.rotation.set(-0.3 * arc, 0, lerp(lerp(-1.3 * sd, 1.85 * sd, c), 0.2, r));
+    P.bladeBlood = Math.max(0, (P.bladeBlood || 0) - dt * 0.035); if (hands.bloodMat) hands.bloodMat.opacity = P.bladeBlood;
+    if (P.bladeBlood > 0.15 && Math.random() < dt * 6 && hands.blade) { v1.set(0.03, rand(0.2, 0.9), 0); hands.blade.localToWorld(v1); drop(v1.x, v1.y, v1.z, rand(-0.3, 0.3), -0.5, rand(-0.3, 0.3), BLOOD(), 1.2, 0.035, 15, 1); }   // it drips
+    slashFx.visible = slashFx.material.opacity > 0.02; slashFx.material.opacity = Math.max(0, slashFx.material.opacity - dt * 4.5);
   } else if (melee) {
     vm.position.set(0.3 + sw2, -0.33 + sw - k * 0.05, -0.5 - k * 0.2); vm.rotation.set(-k * 0.9, k * 0.25, 0);
   } else if (hands.bottle) { // bottle guns: the empty pops off the front and a fresh one gets pushed on
@@ -2434,12 +2548,15 @@ function updateFire(dt) {
   if (!input.fire || P.cd > 0) return;
   if (W.kind !== 'melee') { if (P.reload > 0) return; if (P.ammo <= 0) { startReload(); return; } P.ammo--; }
   P.cd = 1 / (W.rate * speedMult()); P.kick = 1; P.side = -P.side; P.rk = Math.min(0.06, P.rk + (RECOIL[W.id] || 0));
-  camera.getWorldDirection(fwd); hitPow = P.wsel / (WEAPONS.length - 1);
+  camera.getWorldDirection(fwd); hitPow = W.pow ?? P.wsel / 10;
   const dmg = W.dmg * dmgMult();
   if (W.kind === 'melee') {
     const hits = coneDogs(W.range, W.arc).slice(0, W.multi);
-    if (hits.length) { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } }
+    if (W.slice) { P.slashT = 0.3; P.slashDir = P.side; slashFx.material.opacity = 0.95; slashFx.scale.x = P.side; slashFx.rotation.z = rand(-0.3, 0.3) + P.side * 0.12; SFX.slash(); slicing = true; }
+    if (hits.length) { if (W.slice) { SFX.cut(); for (const h of hits) slashHit(h.d, dmg); } else { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } } }
+    else if (W.slice) { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { if (!c.half && !c.gold && !c.silver && c.shred === undefined) sliceCorpse(c); else { SFX.cut(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } } }
     else { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { SFX.punch(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } else SFX.swing(); }
+    slicing = false;
   } else if (W.kind === 'flame') {
     SFX.flame();
     v1.set(0, 0.09, -1.5); vm.localToWorld(v1);
@@ -2568,7 +2685,7 @@ function updateBalls(dt) {
 function syncSucker() { document.body.classList.toggle('sucker', P.sucker); $('fireUse').setAttribute('href', P.sucker ? '#i-vortex' : '#i-gun'); $('btnGrab').classList.toggle('lit', P.sucker); }
 function toggleSucker() { if (G.state !== 'play' || G.cine || G.paused) return; P.sucker = !P.sucker; P.kick = 0.6; SFX.click(); syncSucker(); }
 function selectWeapon(i) {
-  if (G.state !== 'play' || G.cine || i < 0 || i > U.weapon) return;
+  if (G.state !== 'play' || G.cine || !owns(i)) return;
   if (i === P.wsel) { if (P.sucker) { P.sucker = false; syncSucker(); } return; }
   P.ammoBy[P.wsel] = P.ammo; P.wsel = i; P.sucker = false; syncSucker(); buildVM(); SFX.click();
 }
@@ -2714,7 +2831,7 @@ BRANCHES.splice(BRANCHES.findIndex(x => x.key === 'free'), 1);   // freedom is n
 { const b = BRANCHES.find(x => x.key === 'vac'); b.title = 'Sucker Gun'; b.nodes.forEach(n => { n.desc = 'Suck from farther, hold more'; });
   BRANCHES.find(x => x.key === 'throw').nodes.forEach(n => { n.name = n.name.replace('Throw', 'Blast'); n.desc = 'Shoot hot dogs & cans out farther and faster'; });
   BRANCHES.find(x => x.key === 'throw').title = 'Blast Power'; }
-const WBOX = { fists: ['FISTS', 'hand'], fork: ['FORK', 'fork'], pan: ['PAN', 'pan'], pistol: ['KETCHUP', 'bottle'], smg: ['SRIRACHA', 'bottle'], shotgun: ['MUSTARD', 'bottle'], rifle: ['RELISH', 'bottle'], flame: ['FLAME', 'flame'], meatball: ['MEATBALL', 'ball'], mg: ['MACHINE', 'gun'], laser: ['LASER', 'beam'] };
+const WBOX = { katana: ['KATANA', 'katana'], fists: ['FISTS', 'hand'], fork: ['FORK', 'fork'], pan: ['PAN', 'pan'], pistol: ['KETCHUP', 'bottle'], smg: ['SRIRACHA', 'bottle'], shotgun: ['MUSTARD', 'bottle'], rifle: ['RELISH', 'bottle'], flame: ['FLAME', 'flame'], meatball: ['MEATBALL', 'ball'], mg: ['MACHINE', 'gun'], laser: ['LASER', 'beam'] };
 function wpic(id, c) { // a little side-on picture of each weapon for the weapon bar
   const M = '#a9b8cb', D = '#2a3446', K = '#10151d', r = (x, y, w, h, f, rx = 0, ex = '') => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="' + f + '" ' + ex + '/>';
   const bottle = (x, y, w, h) => r(x, y, w, h, c, 2.5) + r(x + 2, y + 1.6, w - 5, h - 3.2, '#fff', 0, 'opacity=".85"') + r(x + w, y + h / 2 - 1.3, 3.5, 2.6, '#eee') + r(x + w + 3.5, y + h / 2 - 0.6, 2, 1.2, c);
@@ -2731,6 +2848,7 @@ function wpic(id, c) { // a little side-on picture of each weapon for the weapon
     meatball: r(6, 6.5, 26, 11, D, 4) + r(8, 8, 22, 2, M, 1) + grip(10, 17) + r(32, 7.5, 3, 9, M, 1) + '<circle cx="40.500" cy="12" r="5" fill="#7a4526"/><circle cx="39" cy="10.500" r="1" fill="#4a2a16"/><circle cx="42" cy="13.500" r="1" fill="#4a2a16"/>',
     mg: r(3, 6.5, 23, 9.5, D, 1.5) + r(26, 9.5, 17, 3.4, M) + r(40, 8.5, 3.5, 5.4, K, 1) + '<circle cx="14" cy="18" r="5" fill="#2f6a34"/>' + r(5, 4.5, 14, 2, K) + r(28, 9, 1.2, 4.4, K) + r(32, 9, 1.2, 4.4, K) + r(36, 9, 1.2, 4.4, K),
     laser: r(3, 7.5, 19, 9, D, 2) + grip(6, 16) + r(22, 7.6, 12, 1.5, M) + r(22, 11.2, 12, 1.5, M) + r(22, 14.9, 12, 1.5, M) + r(33, 10.8, 13, 2.4, c, 1.2) + '<circle cx="35" cy="12" r="2.400" fill="#fff"/>',
+    katana: r(3, 10.6, 11, 2.8, K, 1.4) + r(4.5, 10.6, 1.2, 2.8, '#b01818') + r(7.5, 10.6, 1.2, 2.8, '#b01818') + r(10.5, 10.6, 1.2, 2.8, '#b01818') + r(13.6, 7.6, 1.8, 8.8, '#c8a24a', 0.6) + '<path d="M15.4 10.3h25l5 1.9-5 1.2h-25z" fill="#e3eaf2"/><path d="M15.4 12.3h28" stroke="#8a96a8" stroke-width=".5"/>',
     sucker: r(4, 9, 24, 6.5, D, 2) + '<path d="M28 9l14-6v18l-14-6z" fill="' + M + '"/>' + r(11, 1.5, 9, 7.5, '#bfe6ff', 2, 'opacity=".6"') + r(9, 9, 1.4, 6.5, c) + r(15, 9, 1.4, 6.5, c) + r(21, 9, 1.4, 6.5, c) + grip(6, 15),
   };
   return '<svg class="pic" viewBox="0 0 48 24">' + (P_[id] || '') + '</svg>';
@@ -2776,11 +2894,12 @@ function updateHud(dt) {
   else if (G.inBreak) h = isTouch ? 'Upgrade, then start the next wave' : 'Press U to upgrade, ENTER to start the next wave';
   else if (G.wave === 1 && !G.won) h = 'Chase the hot dogs and hold ' + fireN + ' to punch them';
   document.body.classList.toggle('paused', G.paused);
-  const wk = U.weapon + '|' + P.wsel + '|' + P.sucker;
+  const wk = U.weapon + '|' + P.wsel + '|' + P.sucker + '|' + U.katana;
   if (wk !== updateHud.wk) { // the row of weapon boxes, bottom left
     updateHud.wk = wk; const bar = $('wbar'); bar.innerHTML = '';
     const mk = (key, ic, name, sel, col, fn) => { const d = document.createElement('div'); d.className = 'wb' + (sel ? ' sel' : ''); d.style.borderBottomColor = col; d.innerHTML = '<kbd>' + key + '</kbd>' + wpic(ic, col) + '<span></span>'; d.lastChild.textContent = name; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); }); bar.appendChild(d); };
     for (let i = 0; i <= U.weapon; i++) { const w = WEAPONS[i], m = WBOX[w.id]; mk('1234567890-'[i], w.id, m[0], i === P.wsel && !P.sucker, '#' + (w.sauce || w.col || 0x3df2ff).toString(16).padStart(6, '0'), () => selectWeapon(i)); }
+    if (U.katana) mk('K', 'katana', 'KATANA', P.wsel === KATANA && !P.sucker, '#dfe6ee', () => selectWeapon(KATANA));
     mk('E', 'sucker', 'SUCKER', P.sucker, '#3df2ff', () => toggleSucker());
   }
   const pr = getPrompt(); setText($('prompt'), pr); if (pr) h = '';
@@ -2792,7 +2911,8 @@ let treeGrow = null;
 function renderTree() {
   const el = $('branches'); el.innerHTML = '';
   for (const b of BRANCHES) {
-    const col = document.createElement('div'); col.className = 'branch';
+    if (b.need && !b.need()) continue;
+    const col = document.createElement('div'); col.className = 'branch' + (b.key === 'weapon' ? ' wide' : '');
     const hd = document.createElement('div'); hd.className = 'bhead'; hd.innerHTML = icon(b.icon) + b.title; col.appendChild(hd);
     const lvl = U[b.key];
     b.nodes.forEach((n, i) => {
@@ -2802,7 +2922,11 @@ function renderTree() {
       d.innerHTML = '<i class="jt"></i><b></b><small></small><span></span>';
       d.children[1].textContent = n.name; d.children[2].textContent = n.desc; d.children[3].textContent = i < lvl ? 'OWNED' : '$' + fmt(n.cost);
       d.onclick = () => buy(b, i);
-      col.appendChild(d);
+      if (b.key === 'weapon' && i === 2) { // the katana branches off the side of the ketchup pistol
+        const row = document.createElement('div'), k = document.createElement('button'), ks = U.katana ? 'bought' : lvl >= 3 ? (G.money >= KATANA_COST ? 'avail' : 'poor') : 'locked';
+        row.className = 'fork'; k.className = 'node side ' + ks + (treeGrow === 'katana' ? ' grow' : ''); k.innerHTML = '<b>Katana</b><small>Optional. Slices hot dogs clean in half.</small><span></span>'; k.lastChild.textContent = U.katana ? 'OWNED' : '$' + fmt(KATANA_COST);
+        k.onclick = buyKatana; row.appendChild(d); row.appendChild(k); col.appendChild(row);
+      } else col.appendChild(d);
     });
     const hidden = b.nodes.length - Math.min(b.nodes.length, lvl + 2);
     if (hidden > 0) { const m = document.createElement('div'); m.className = 'more'; m.innerHTML = '<i></i><i></i><i></i><span>' + hidden + ' more hidden</span>'; col.appendChild(m); }
@@ -2815,6 +2939,10 @@ function renderTree() {
 (function diamonds() { // small blue diamonds drifting up behind the tree
   const box = $('diamonds'); for (let i = 0; i < 44; i++) { const d = document.createElement('i'), s = rand(5, 18); d.style.cssText = 'left:' + rand(100) + '%;width:' + s + 'px;height:' + s + 'px;animation-duration:' + rand(9, 24) + 's;animation-delay:-' + rand(24) + 's;opacity:' + rand(0.25, 0.8); box.appendChild(d); }
 })();
+function buyKatana() {
+  if (U.katana || U.weapon < 3 || G.money < KATANA_COST) { SFX.nope(); return; }
+  G.money -= KATANA_COST; U.katana = 1; SFX.buy(); SFX.slash(); treeGrow = 'katana'; P.ammoBy[P.wsel] = P.ammo; P.wsel = KATANA; buildVM(); save(); renderTree(); refreshBreak();
+}
 function buy(b, i) {
   const n = b.nodes[i];
   if (i !== U[b.key] || G.money < n.cost) { SFX.nope(); return; }
@@ -2822,6 +2950,7 @@ function buy(b, i) {
   if (b.key === 'weapon') { P.ammoBy[P.wsel] = P.ammo; P.wsel = U.weapon; buildVM(); }
   if (b.key === 'moves') syncAbilities();
   if (b.key === 'vac') buildSucker();
+  if (b.key === 'belt') buildBelt();
   if (b.key === 'health') P.hp = maxHp();
   if (b.key === 'free') { G.finalPending = true; closeTree(); showMsg('FREEDOM PAID FOR... BUT THE EXIT IS GUARDED', 4); SFX.roar(); }
   save(); renderTree(); refreshBreak();
@@ -2837,7 +2966,7 @@ function victory(signed) {
   G.state = 'win'; if (document.pointerLockElement) document.exitPointerLock();
   const n = (G.ends.job ? 1 : 0) + (G.ends.free ? 1 : 0);
   $('winTitle').innerHTML = signed ? 'CONTRACT SIGNED<small>ENDING: THE NEW JOB</small>' : 'YOU WALKED AWAY<small>ENDING: FREE AT LAST</small>';
-  $('winStats').textContent = (signed ? 'You signed on for Facility 8: the Fry Factory. It is still being built, so for now you are back on the hot dog line. '
+  $('winStats').textContent = (signed ? 'You signed on for Facility 8: the Fry Factory. It is still being built, so for now you are back on the hot dog line. A new upgrade is now in the tree: the CONVEYOR BELT. '
     : 'You left the contract on the desk and walked out a free worker. ') + 'Endings found: ' + n + ' of 2. Hot dogs canned: ' + G.kills.toLocaleString() + ' · Cans sold: ' + G.sold.toLocaleString() + ' · Waves survived: ' + (G.wave - 1)
     + '. Keep playing and go back through the exit to find the other ending.';
   show($('win'), true); refreshBreak();
@@ -3021,8 +3150,9 @@ function begin(fresh) {
   else applySave(readSave());
   if (params.has('wave')) G.wave = +params.get('wave') || 1;
   if (params.has('money')) G.money = +params.get('money') || 0;
-  if (params.has('weapon')) U.weapon = clamp(+params.get('weapon') || 0, 0, WEAPONS.length - 1);
-  P.wsel = U.weapon; P.ammoBy = {};
+  if (params.has('weapon')) U.weapon = clamp(+params.get('weapon') || 0, 0, 10);
+  if (params.has('belt')) U.belt = clamp(+params.get('belt') || 0, 0, 6);
+  P.wsel = U.weapon; P.ammoBy = {}; if (params.has('katana')) { U.katana = 1; P.wsel = KATANA; }
   clearDogs(); cans.length = 0; clearCorpses(); SHRED.queue.length = 0;
   for (const b of balls) scene.remove(b.m); balls.length = 0; clearSplats(); chunks.length = 0; G.cine = null; document.body.classList.remove('cine'); hatch.visible = false;
   for (const g of debris) mainWorld.remove(g); debris.length = 0; for (const o of loose) scene.remove(o.g); loose.length = 0;
@@ -3030,7 +3160,7 @@ function begin(fresh) {
   Object.assign(P, { x: 0, y: 0, z: 6, vy: 0, yaw: 0, pitch: 0, hp: maxHp(), fuel: 5, ground: true, stam: 100, tired: false, rk: 0, sucker: false, dashT: 0, dashCd: 0, bombCd: 0 });
   G.state = 'play'; G.inBreak = true; G.paused = false; G.deadT = 0; G.isFinal = false;
   show($('title'), false); show($('win'), false); show($('hud'), true);
-  buildVM(); buildSucker(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); syncCollapse(); setSong(calmSong()); refreshBreak(); if (!opening) lock();
+  buildVM(); buildSucker(); buildBelt(); applyStage(); setCovers(false); syncSucker(); syncAbilities(); syncCollapse(); setSong(calmSong()); refreshBreak(); if (!opening) lock();
   if (opening) startIntro(); else showMsg(G.wave === 1 ? 'WELCOME TO THE FACILITY' : 'WELCOME BACK', 2.5);
 }
 
@@ -3398,6 +3528,7 @@ window.addEventListener('keydown', e => {
     if (e.code === 'Backspace') restartNow();
     if (/^Digit\d$/.test(e.code)) selectWeapon((+e.code[5] + 9) % 10);
     if (e.code === 'Minus') selectWeapon(10);
+    if (e.code === 'KeyK') selectWeapon(KATANA);
     if (e.code === 'KeyP') G.paused ? resume() : (document.pointerLockElement ? document.exitPointerLock() : pause());
   }
 });
@@ -3415,7 +3546,7 @@ window.addEventListener('mousemove', e => {
 });
 window.addEventListener('contextmenu', e => e.preventDefault());
 let wheelT = 0;
-window.addEventListener('wheel', e => { if (G.state !== 'play' || G.treeOpen || performance.now() - wheelT < 140) return; wheelT = performance.now(); selectWeapon(clamp(P.wsel + (e.deltaY > 0 ? 1 : -1), 0, U.weapon)); }, { passive: true });
+window.addEventListener('wheel', e => { if (G.state !== 'play' || G.treeOpen || performance.now() - wheelT < 140) return; wheelT = performance.now(); const a = ownedList(); selectWeapon(a[clamp(a.indexOf(P.wsel) + (e.deltaY > 0 ? 1 : -1), 0, a.length - 1)]); }, { passive: true });
 function bindTouch(el, onDown, onUp) { // drag anywhere (or on a button) to look
   let id = null, lx = 0, ly = 0;
   el.addEventListener('touchstart', e => {
@@ -3468,7 +3599,7 @@ $('btnFull').onclick = () => {
   if (p && p.then) p.then(() => { try { const l = screen.orientation.lock('landscape'); l && l.catch && l.catch(() => {}); } catch (e) {} }).catch(() => {});
 };
 $('pause').onclick = resume;
-$('ammoTxt').onclick = () => selectWeapon((P.wsel + 1) % (U.weapon + 1));
+$('ammoTxt').onclick = () => { const a = ownedList(); selectWeapon(a[(a.indexOf(P.wsel) + 1) % a.length]); };
 $('btnKeep').onclick = () => { G.state = 'play'; show($('win'), false); refreshBreak(); lock(); };
 $('btnAgain').onclick = () => begin(true);
 /* ---------- owner's panel: a safe on the pause screen, opened with a code ---------- */
@@ -3506,8 +3637,8 @@ function safeBurst() { // hot dogs come flying out of the safe
 function ownerSay(m) { $('ownerMsg').textContent = m; }
 function grantMoney(n) { G.money += n; save(); SFX.buy(); ownerSay('Added $' + n.toLocaleString() + '. You now have $' + Math.floor(G.money).toLocaleString() + '.'); }
 function unlockAll() { // every weapon, upgrade and ability
-  for (const b of BRANCHES) U[b.key] = b.nodes.length;
-  P.ammoBy = {}; P.wsel = U.weapon; buildVM(); buildSucker(); syncAbilities(); syncSucker(); P.hp = maxHp(); save(); SFX.win(); ownerSay('Every item unlocked.');
+  for (const b of BRANCHES) U[b.key] = b.nodes.length; U.katana = 1;
+  P.ammoBy = {}; P.wsel = U.weapon; buildVM(); buildSucker(); buildBelt(); syncAbilities(); syncSucker(); P.hp = maxHp(); save(); SFX.win(); ownerSay('Every item unlocked.');
 }
 function safeKey(k) {
   if (ownerOk || safeBusy) return;
@@ -3607,6 +3738,7 @@ function animateWorld(now, dt) {
     r.m.scale.setScalar(0.6 + 0.4 * clamp(Math.min(z, r.len - z), 0, 1));
   }
   for (const s of anim.spin) s.m.rotation[s.ax || 'y'] = t * s.spd;
+  if (U.belt) BELT.tex.offset.y += dt * BELT.spd[clamp(U.belt, 0, 6)] / 1.4;
   for (const f of anim.fans) f.rotation.z = t * 3; anim.mist.forEach((m, i) => { m.offset.x = t * 0.012 * (i ? -1 : 1); m.offset.y = t * 0.006; });
   dust.position.y = Math.sin(t * 0.13) * 0.6; dust.rotation.y = Math.sin(t * 0.021) * 0.06; matFinal.uniforms.time.value = t % 17;
   for (const s of anim.bob) s.m.position.y = s.y + Math.sin(t * 0.8 + s.ph) * 0.12;
@@ -3639,7 +3771,7 @@ function frame(now) {
   const raw = (now - last) / 1000, dt = clamp(raw, 0, 0.05); last = now;
   if (G.state === 'title') {
     const t = now / 5000; camera.position.set(Math.sin(t) * 24, 11, 2 + Math.cos(t) * 14); camera.lookAt(0, 5, 0); vm.visible = false; suckVM.visible = false;
-  } else if (G.state === 'play' && !G.paused && !G.treeOpen) { update(dt); watchFps(raw); }
+  } else if (G.state === 'play' && !G.paused && !G.treeOpen) { if (G.hitstop > 0) G.hitstop -= raw; else update(dt); watchFps(raw); }
   if (G.state !== 'title') updateHud(dt);
   updateParts(dt); updateDrops(dt); updateSplats(dt); updateChunks(dt); updateJunk(dt); updateLoose(dt); updatePools(dt); animateWorld(now, dt);
   for (const m of tracers) if (m.life > 0) { m.life -= dt; if (m.life <= 0) m.visible = false; }
