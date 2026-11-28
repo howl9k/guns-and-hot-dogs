@@ -132,7 +132,7 @@ const SONGS = {
     lead: [].concat(P1, Q1, up(P1, 3), up(Q1, 3), P1, Q1, up(P1, 5), [83,82,81,80,79,78,77,76]),
     bass: [].concat(bar(28), bar(28), bar(31), bar(31), bar(28), bar(28), bar(33), bar(27)) }; }
 const collapsing = () => !FRY && G.wave > 25 && !G.won;
-const calmSong = () => collapsing() ? 'panic' : 'happy';
+const calmSong = () => FRY ? 'fry' : collapsing() ? 'panic' : 'happy';
 let acNodes = null; // the air conditioner in the boss's office
 function acOn() {
   if (!A.ctx || acNodes) return;
@@ -176,6 +176,53 @@ const ORCH = {
     brass: [[1,8,61,8],[3,0,67,12],[4,0,62,4],[4,8,62,4],[5,0,68,14],[7,0,60,4],[7,4,63,4],[7,8,66,8]],
     kick: 'x..x....x..x....', snare: '........x.......', fills: [7], roll: true, low: true },
 };
+// ---------- the fry factory's own score ----------
+const choirAt = (t, m, dur, vol) => { for (const [det, ty] of [[-9, 'sawtooth'], [8, 'sawtooth'], [0, 'triangle']]) voiceAt(t, ty, m, dur, vol, 650, 950, det, 0.22); };   // a wordless choir: slow, dark vowels
+const anvilAt = (t, vol) => { toneAt(t, 'square', 811, 790, 0.09, vol * 0.5, A.music); toneAt(t, 'square', 1373, 1340, 0.06, vol * 0.35, A.music); noiseAt(t, 0.05, vol, 3200, A.music, 'bandpass'); };
+function playEpic(o, i, t, sd) { // boss music: sixteen bars of racing strings, low brass, choir and a wall of drums
+  const bar = (i >> 4) % 16, st = i & 15, root = o.root + o.prog[bar], ev = o.ev[i], B = bar >= 8, tr = o.tr || 0, fig = o.figs[o.plan[bar]];
+  stringAt(t, root + 12 + fig[st], sd * 0.85, 0.03);                                                                                   // first violins, never letting up
+  if (B || bar % 2 || o.mad) stringAt(t, root + (st % 4 === 0 ? 27 : 31), sd * 0.45, 0.011);                                          // seconds shivering high above
+  if (B && st % 2 === 0) stringAt(t, root + fig[(st + 8) & 15], sd * 1.6, 0.02);                                                      // violas answering underneath
+  if (o.gal[st] === 'x') voiceAt(t, 'sawtooth', root - 24 + (st === 14 ? 7 : 0), sd * 1.2, 0.11, 480, 260);                           // cellos and basses at a gallop
+  if (st === 0 || st === 6 || st === 12) brassAt(t, root - 12, sd * 2.6, 0.036);                                                       // low brass hammering 3 + 3 + 2
+  if (bar % 4 === 3 && st === 12) brassAt(t, root - 6, sd * 3.5, 0.04);                                                                // a snarling tritone to turn the phrase
+  if (ev) { brassAt(t, ev[0] + tr, ev[1] * sd * 0.95, 0.05); if (B) stringAt(t, ev[0] + tr + 12, ev[1] * sd * 0.95, 0.022); }         // the theme: horns and trumpets, doubled by violins second time round
+  if (o.choir && st === 0) { for (const n of [0, 3, 7]) choirAt(t, root + 12 + n, sd * 16, 0.015); if (B) choirAt(t, root + 24, sd * 16, 0.013); }
+  const K = o.kicks[bar % 2], S = o.snares[bar % 2];
+  if (K[st] === 'x') { kickAt(t, 0.5); if (st % 4 === 0) tomAt(t, 82, 0.34); }                                                         // kick with a taiko under the strong beats
+  if (S[st] === 'x') snareAt(t, 0.22); else if (S[st] === 'r') snareAt(t, 0.05 + st * 0.011);                                          // backbeat, and rolls that swell into the next bar
+  cymAt(t, st % 2 ? 0.02 : 0.034, 0.03);
+  if (bar % 4 === 3 && st >= 8) tomAt(t, [260, 230, 200, 170, 150, 130, 110, 90][st - 8], 0.36);                                       // tom runs crashing down
+  if (bar % 4 === 1 && st >= 12) tomAt(t, [120, 150, 190, 240][st - 12], 0.3);
+  if (st === 0) timpAt(t, root - 24, 0.4); if (st === 10) timpAt(t, root - 17, 0.26);
+  if (st === 0 && bar % 4 === 0) cymAt(t, 0.13, 1.4);
+  if (B && (st === 4 || st === 12)) anvilAt(t, 0.09);
+  if ((bar === 8 || bar === 12) && st === 0) { const f = mtof(root + 24); toneAt(t, 'sine', f, f, 1.6, 0.07, A.music); toneAt(t, 'sine', f * 2.76, f * 2.76, 0.8, 0.03, A.music); }   // a bell tolls
+}
+ORCH.fboss = { bpm: 176, root: 50, len: 256, play: playEpic, choir: true,
+  prog: [0, 0, -4, -4, -2, -2, 1, -1, 0, 0, 3, 3, 5, 5, 1, -1], plan: [0, 0, 3, 1, 0, 0, 3, 2, 3, 3, 0, 1, 3, 3, 1, 2],
+  figs: [[0, 12, 7, 12, 3, 12, 7, 12, 0, 12, 8, 12, 3, 12, 7, 10], [0, 2, 3, 5, 7, 8, 7, 5, 3, 5, 7, 8, 10, 12, 14, 15], [15, 14, 12, 10, 8, 7, 5, 3, 2, 3, 5, 7, 8, 7, 5, 2], [0, 7, 12, 7, 1, 7, 13, 7, 0, 7, 12, 7, -1, 7, 11, 7]],
+  gal: 'x.xxx.xxx.xxx.xx', kicks: ['x..x..x.x..x..x.', 'x.xx..x.x.x.x.xx'], snares: ['....x.......x...', '....x..x....rrrr'],
+  brass: [[0,0,62,6],[0,6,65,2],[0,8,69,8],[1,0,68,4],[1,4,69,4],[1,8,65,8],[2,0,65,6],[2,6,70,2],[2,8,73,8],[3,0,72,4],[3,4,70,4],[3,8,65,8],
+          [4,0,67,6],[4,6,72,2],[4,8,75,8],[5,0,74,4],[5,4,72,4],[5,8,67,8],[6,0,70,4],[6,4,75,4],[6,8,78,8],[7,0,76,3],[7,3,76,3],[7,6,76,2],[7,8,80,8],
+          [8,0,74,4],[8,4,77,4],[8,8,81,8],[9,0,80,2],[9,2,81,2],[9,4,77,4],[9,8,74,8],[10,0,77,4],[10,4,80,4],[10,8,84,8],[11,0,82,4],[11,4,80,4],[11,8,77,8],
+          [12,0,79,4],[12,4,82,4],[12,8,86,8],[13,0,84,4],[13,4,82,4],[13,8,79,4],[13,12,82,4],[14,0,82,4],[14,4,78,4],[14,8,75,8],[15,0,76,2],[15,2,80,2],[15,4,85,4],[15,8,88,8]] };
+ORCH.fmini = Object.assign({}, ORCH.fboss, { bpm: 160, root: 47, tr: -3, choir: false });
+ORCH.fking = Object.assign({}, ORCH.fboss, { bpm: 190, root: 52, tr: 2, mad: true });
+function playFact(o, i, t, sd) { // the factory floor between waves: a slow machine pulse, clanks, steam and a tired little tune in a minor key
+  const bar = (i >> 4) % 8, st = i & 15, root = o.prog[bar], ev = o.ev[i], maj = o.maj[bar];
+  if ('x..x..x.x..x..x.'[st] === 'x') voiceAt(t, 'sawtooth', root - 12 + (st === 14 ? 7 : 0), sd * 1.9, 0.1, 320, 170);           // a motor turning over
+  if (st === 0) for (const n of [0, maj ? 4 : 3, 7]) voiceAt(t, 'triangle', root + 12 + n, sd * 15.5, 0.02, 900, 700, n ? 5 : -5, 0.3);   // a held chord, like a hum in the walls
+  if (ev) { voiceAt(t, 'square', ev[0], ev[1] * sd * 0.95, 0.03, 1500, 800, 0, 0.02); voiceAt(t, 'triangle', ev[0] - 12, ev[1] * sd * 0.95, 0.03, 900, 600, 0, 0.02); }
+  if (st === 0 || st === 8 || (bar % 2 && st === 10)) toneAt(t, 'sine', 110, 40, 0.15, 0.3, A.music);                                // a press thumping
+  if (st === 4 || st === 12) anvilAt(t, st === 12 && bar % 2 ? 0.1 : 0.06);                                                            // metal on metal
+  if (st % 2) noiseAt(t, 0.015, 0.022, 7000, A.music, 'highpass');                                                                    // the belt ticking round
+  if ((bar === 3 || bar === 7) && st === 8) noiseAt(t, 1.0, 0.045, 5200, A.music, 'highpass');                                        // a valve letting off steam
+  if (bar === 7 && st >= 12) tomAt(t, [150, 130, 110, 90][st - 12], 0.14);
+}
+ORCH.fry = { bpm: 92, play: playFact, prog: [45, 45, 43, 43, 41, 41, 40, 40], maj: [0, 0, 1, 1, 1, 1, 1, 1],
+  brass: [[0,0,69,6],[0,8,72,4],[0,12,71,4],[1,0,64,12],[2,0,67,6],[2,8,71,4],[2,12,69,4],[3,0,62,12],[4,0,65,6],[4,8,69,4],[4,12,67,4],[5,0,60,8],[5,8,64,8],[6,0,64,4],[6,4,68,4],[6,8,71,8],[7,0,64,10],[7,12,68,4]] };
 for (const k in ORCH) { const o = ORCH[k]; o.ev = {}; for (const [bar, st, m, len] of o.brass) o.ev[bar * 16 + st] = [m, len]; }
 function playOrch(o, i, t, sd) {
   const bar = (i >> 4) % 8, st = i & 15, root = o.root + o.prog[bar], ev = o.ev[i];
@@ -199,7 +246,7 @@ function schedule() {
   if (M.next < now) M.next = now + 0.02;
   while (M.next < now + 0.25) {
     const i = M.step, t = M.next;
-    if (o) { playOrch(o, i, t, sd); M.step = (i + 1) % 128; M.next += sd; continue; }
+    if (o) { (o.play || playOrch)(o, i, t, sd); M.step = (i + 1) % (o.len || 128); M.next += sd; continue; }
     if (s.lead[i]) toneAt(t, s.wave, mtof(s.lead[i]), mtof(s.lead[i]), sd * 0.9, 0.06, A.music);
     if (s.bass[i]) toneAt(t, 'triangle', mtof(s.bass[i]), mtof(s.bass[i]), sd * 1.4, 0.2, A.music);
     const b = i % 8;
@@ -1911,12 +1958,13 @@ function makeDogMesh(def, kind, tier) {
   if (def.style !== 'meaner') { const f = new T.Mesh(def.flee ? FACE.calm : FACE.angry, faceMat); f.position.y = -0.35 + lift; g.add(f); }
   if (def.extra) addKit(g, extraKit(def.extra));
   if (def.elite) { addKit(g, ELITE_GEO || (ELITE_GEO = bossKit(1, false))); const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); }
-  if (kind && def.style !== 'meaner') {
+  if (kind && def.style !== 'meaner' && !def.fb) {
     const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m);
     const k = new T.Mesh(squiggleGeo, glossy(0xd8161a)); k.position.y = -0.35; k.rotation.y = 0.5; k.scale.x = -1; g.add(k);
     addKit(g, bossKit(def.style ? 1 : tier, kind === 'final'));
   }
   if (def.style) addStyle(g, def, mat);
+  if (def.fb) fryBossMesh(g, def, mat);
   if (def.bun) { // a mini Big Bun
     for (const s of [-1, 1]) { const bun = new T.Mesh(GEO.cap, std(0xd9a55a, 0.55, 0)); bun.scale.set(0.9, 1.02, 1.5); bun.position.set(s * 0.36, 0.72, -0.08); bun.castShadow = true; g.add(bun); }
     const m = new T.Mesh(squiggleGeo, glossy(0xffc21a)); m.position.y = -0.35; g.add(m); const k = new T.Mesh(squiggleGeo, glossy(0xd8161a)); k.position.y = -0.35; k.rotation.y = 0.5; k.scale.x = -1; g.add(k);
@@ -2011,7 +2059,7 @@ function rayCorpse(ox, oy, oz, dx, dy, dz, range) {
 }
 function damageDog(d, amt, hx, hy, hz) {
   if (d.hp <= 0 || d.state === 'dying') return;
-  if (FRY) amt = fryHit(d, amt);
+  if (FRY) { if (d.def.fb && d.arm === 0) return; amt = fryHit(d, amt); }
   const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   if (hx === undefined) { hx = d.x - ux * d.r; hz = d.z - uz * d.r; hy = d.y + d.off + rand(0.4, 1.3) * d.sc; }
   d.hp -= amt; d.flash = 0.07; d.mat.emissive.setRGB(1.2, 1.2, 1.2); dent(d, hx, hy, hz); knockItems(d, hx, hy, hz, ux, uz);
@@ -2204,6 +2252,7 @@ function updatePools(dt) {
 }
 function startBossDeath(d) { setBossLabel(d.name); d.state = 'dying'; d.dieT = 0; d.hp = 0; d.mat.emissive.setRGB(0, 0, 0); G.kills++; SFX.roar(); }
 function bossDying(d, dt) {
+  if (d.def.fb) { const gy = groundAt(d.x, d.z, d.y + 0.5); d.y = Math.max(gy, d.y - dt * 16); d.off = 0; d.g.visible = true; }
   d.dieT += dt; const t = d.dieT, g = d.g, sc = d.sc, ry = g.rotation.y, cx = d.x + Math.sin(ry) * d.h * 0.45, cz = d.z + Math.cos(ry) * d.h * 0.45;
   let fall = 0;
   if (t < 1.1) { // its legs give out and it drops onto its base
@@ -2355,7 +2404,8 @@ function updateDogs(dt) {
         d.y = gy; d.state = 'walk'; d.hop = 0; d.spin = false; g.rotation.x = 0;
         if (d.boss) { SFX.roar(); puff(d.x, d.y + 0.3, d.z, CYAN, 20, 6, 0.5, 0.2); }
       }
-    } else {
+    } else if (def.fb) fryBoss(d, dt);
+    else {
       const dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
       let mx = 0, mz = 0; const reach = d.r + (d.boss ? 1.2 : 0.9), flee = def.flee, away = flee || (gunK && dist < [0, 10, 7, 12][gunK]);
       if (away) {
@@ -2819,7 +2869,7 @@ function buildVM() {
   P.ammo = P.ammoBy[P.wsel] ?? (W.mag || 0); P.reload = 0;
 }
 function hurtPlayer(dmg) {
-  if (G.deadT > 0 || G.inBreak || G.cine || dmg <= 0) return;
+  if (G.deadT > 0 || G.inBreak || G.cine || dmg <= 0 || (DEBUG && params.has('god'))) return;
   if (FRY) { dmg = fryGuard(dmg); if (dmg <= 0) return; }
   P.hp -= dmg; SFX.hurt(); $('hurt').style.opacity = 1; setTimeout(() => { $('hurt').style.opacity = 0; }, 150);
   if (P.hp <= 0) { P.hp = 0; G.deadT = 3; SFX.die(); showMsg('YOU GOT HOT-DOGGED', 2.8); input.fireM = false; }
@@ -3209,7 +3259,7 @@ function findCam(tx, ty, tz, dist, h, a0, out) { // sweep around the subject unt
 }
 function startCine(d) {
   G.cine = { t: 0, d, dur: d.riseDur + (d.def.style === 'thrower' ? 5.6 : 2.4) }; document.body.classList.add('cine');
-  $('cineName').textContent = d.name; $('cineSub').textContent = G.isFinal ? 'FINAL BOSS' : 'WAVE ' + G.wave + ' BOSS';
+  $('cineName').textContent = d.name; $('cineSub').textContent = G.isFinal ? 'FINAL BOSS' : d.def.mini ? 'WAVE ' + G.wave + ' MINI BOSS' : 'WAVE ' + G.wave + ' BOSS';
   input.fireM = input.grabM = false;
 }
 function updateCine(dt) {
@@ -3231,9 +3281,9 @@ function buildWave() {
   const n = G.wave, q = [];
   let count = Math.round((FRY ? 5 : 3) + (FRY ? 1.7 : 1.5) * (n - 1) + (FRY ? 0.09 : 0.12) * (n - 1) * (n - 1));
   if (FRY) count = Math.round(count * (G.special === 'stampede' ? 1.6 : G.special === 'big' ? 0.55 : 1));
-  G.bossWave = !FRY && (G.isFinal || n % BOSS_EVERY === 0 || n === 25);   // no bosses at the fry factory yet
+  const fb = FRY ? fbossAt(n) : null; G.bossWave = FRY ? !!fb : (G.isFinal || n % BOSS_EVERY === 0 || n === 25);
   if (G.isFinal) { q.push('FINAL'); count = 0; }
-  else if (G.bossWave) { q.push('BOSS'); count = Math.round(count / 3); }
+  else if (G.bossWave) { q.push(fb ? 'FBOSS' : 'BOSS'); count = Math.round(count * (fb && fb.mini ? 0.5 : 1 / 3)); }
   const w = {}; let tot = 0;
   for (const k in DOGS) { const d = DOGS[k]; if (n >= d.from) { w[k] = typeof d.w === 'function' ? d.w(n) : d.w; tot += w[k]; } }
   for (let i = 0; i < count; i++) { let r = Math.random() * tot; for (const k in w) { r -= w[k]; if (r <= 0) { q.push(k); break; } } }
@@ -3242,6 +3292,7 @@ function buildWave() {
 }
 function spawnNext() {
   const t = G.spawnQ.shift();
+  if (t === 'FBOSS') { const b = fbossAt(G.wave); spawnDog(null, { kind: 'mini', tier: 1, name: b.name, def: b.def }); return; }
   if (t === 'ELITE') {
     const d = spawnDog(null, { name: ELITE_NAMES[Math.floor(G.wave / 5) % ELITE_NAMES.length], def: { color: 0x8a2a18, hp: 16, speed: 3.5, dmg: 12, val: 3, scale: 2.1, elite: true } });
     addBar(d); showMsg('MINI BOSS: ' + d.name, 2.4); return;
@@ -3264,9 +3315,9 @@ function startWave() {
   if (P.y < BAL_H - 1) zonePush(P, 0.5);
   P.sucker = false; syncSucker(); setCovers(true);
   const fresh = Object.keys(DOGS).find(k => DOGS[k].from === G.wave && G.wave > 1);
-  showMsg(G.isFinal ? 'FINAL BOSS: THE BIG BUN' : G.bossWave ? 'BOSS WAVE ' + G.wave : G.wave === (FRY ? 14 : 21) ? 'THE WEINERS HAVE GUNS. BE CAREFUL' : 'WAVE ' + G.wave, G.wave === (FRY ? 14 : 21) ? 5 : 2.6);
+  showMsg(G.isFinal ? 'FINAL BOSS: THE BIG BUN' : G.bossWave ? (FRY && fbossAt(G.wave).mini ? 'MINI BOSS WAVE ' : 'BOSS WAVE ') + G.wave : G.wave === (FRY ? 14 : 21) ? 'THE WEINERS HAVE GUNS. BE CAREFUL' : 'WAVE ' + G.wave, G.wave === (FRY ? 14 : 21) ? 5 : 2.6);
   if (FRY && G.special && G.wave !== 14) showMsg('WAVE ' + G.wave + ' · ' + SPECIALS[G.special][0] + ': ' + SPECIALS[G.special][1], 4);
-  setSong(G.bossWave ? 'boss' : calmSong()); refreshBreak();
+  setSong(G.bossWave ? (FRY ? fbossAt(G.wave).song : 'boss') : calmSong()); refreshBreak();
   if (G.bossWave) { // the boss gets a proper entrance
     G.countdown = 0; msgTimer = 0; $('msg').style.opacity = 0; spawnNext();
     const d = dogs[dogs.length - 1]; d.riseDur = 3.4; startCine(d);
@@ -3288,7 +3339,7 @@ function endWave() {
     G.isFinal = false; const k = G.keyPos || { x: 0, z: -8 }; keyObj.position.set(clamp(k.x, -HX + 6, HX - 6), -1.6, clamp(k.z, -HZ + 8, HZ - 8)); keyObj.visible = true;
     G.cine = { kind: 'key', t: 0 }; document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; P.sucker = false; syncSucker(); setSong(null); heavenOn(); SFX.win(); refreshBreak(); return;
   }
-  const boss = G.bossWave, st0 = envStage; G.wave++; if (FRY) fryStageEnd(); save(); SFX.buy(); refreshBreak(); applyStage();
+  const boss = G.bossWave && !FRY, st0 = envStage; G.wave++; if (FRY) fryStageEnd(); save(); SFX.buy(); refreshBreak(); applyStage();
   const worn = envStage > st0; if (worn) { G.flicker = 3.5; SFX.zap(); SFX.power(); }   // every 5 waves the lights flicker and the place gets worse
   if (boss && G.wave === 26 && !G.won) startCollapse();
   else if (boss) showMsg('FACILITY SEEMS TO BE GETTING DAMAGED. KEEP MOVING', worn ? 7 : 3.6);
@@ -4298,6 +4349,7 @@ function fryKill(d) {
     for (const o of dogs.slice()) if (o !== d && o.hp > 0 && (o.state === 'walk' || o.state === 'air') && Math.hypot(o.x - d.x, o.z - d.z) < R + o.r) damageDog(o, dm, o.x, o.y + 0.8 * o.sc, o.z);
     mashDepth--;
   }
+  if (d.def.split && dogs.length < 55) for (let k = 0; k < 2; k++) spawnDog(null, { at: { x: d.x, z: d.z, y: d.y }, def: MASHBIT });   // a mashling comes apart into two smaller ones
   if (mashDepth < 2 && Math.random() < 0.07 * CARD('hot')) { mashDepth += 2; explode(d.x, cy, d.z, 5, d.maxHp * 0.8, 0xffb347); mashDepth -= 2; }
 }
 function fryGuard(dmg) { // jacket potato cards, then the sour cream shield
@@ -4354,7 +4406,7 @@ function updateBuds(dt) {
 }
 /* ---------- recipe cards: one free pick after every stage ---------- */
 function fryStageEnd() {
-  const ks = Object.keys(SPECIALS); G.special = G.wave >= 3 && Math.random() < 0.6 ? ks[Math.floor(Math.random() * ks.length)] : null;   // what the next stage will be
+  const ks = Object.keys(SPECIALS); G.special = !fbossAt(G.wave) && G.wave >= 3 && Math.random() < 0.6 ? ks[Math.floor(Math.random() * ks.length)] : null;   // what the next stage will be
   G.cardT = 1.6; P.sh = maxSh();
 }
 function offerCards() {
@@ -4382,12 +4434,165 @@ function updateFry(dt) {
   P.sh = P.sh || 0; P.shT = (P.shT || 0) - dt; const ms = maxSh(); if (P.shT <= 0 && P.sh < ms) P.sh = Math.min(ms, P.sh + ms * 0.25 * dt);
   if (G.cardT > 0 && G.inBreak && !G.cine) { G.cardT -= dt; if (G.cardT <= 0) offerCards(); }
   for (const d of dogs) if (d.golden && Math.random() < dt * 9) spark(d.x + rand(-0.4, 0.4) * d.sc, d.y + d.off + rand(0.2, 1.5) * d.sc, d.z + rand(-0.4, 0.4) * d.sc, 0, rand(0.5, 1.5), 0, 0xffe27a, 0.4, 0.07, 0);
-  updateBuds(dt);
+  updateBuds(dt); updateBossFx(dt);
 }
 function fryHud() {
   const on = G.combo >= 2 && !G.cine; show($('frenzy'), on);
   if (on) { setText($('frenzyX'), 'FRENZY x' + frenzyMult().toFixed(2)); setText($('frenzyN'), G.combo + ' IN A ROW' + (G.combo >= frenzyCap() ? ' · MAXED' : '')); $('frenzyBar').style.width = clamp(100 * G.comboT / frenzyDur(), 0, 100) + '%'; }
   setText($('specTxt'), G.special ? "TODAY'S SPECIAL: " + SPECIALS[G.special][0] : '');
+}
+/* ======================= FRY FACTORY BOSSES: five fights with nothing in common ======================= */
+const MASHLING = { color: 0xf2ead8, hp: 0.9, speed: 4.6, dmg: 6, val: 1.2, scale: 0.75, split: true }, MASHBIT = { color: 0xf2ead8, hp: 0.35, speed: 5.6, dmg: 4, val: 0.6, scale: 0.45 };
+const FBOSSES = [
+  { name: 'POGO PETE', mini: true, song: 'fmini', def: { fb: 'hank', mini: true, color: 0xb5503c, hp: 110, speed: 3, dmg: 12, val: 2, scale: 2.6, lift: 0.4 } },            // wave 5: leaps on you and sends shockwaves across the floor
+  { name: 'BARON VON BAKED', song: 'fboss', def: { fb: 'baron', color: 0xc9ced4, hp: 170, speed: 3, dmg: 16, val: 2.5, scale: 3.6 } },                                   // wave 10: foil armour and a bull charge; only hurts when he has hit a wall
+  { name: 'MOTHER MASH', mini: true, song: 'fmini', def: { fb: 'mash', mini: true, color: 0xf2ead8, hp: 190, speed: 3, dmg: 12, val: 2.2, scale: 3.3 } },                 // wave 15: a slow blob that sheds mashlings, which split again
+  { name: 'OLD ROOTY', song: 'fboss', def: { fb: 'root', color: 0x6b4a2a, hp: 320, speed: 3, dmg: 16, val: 3, scale: 3.8 } },                                            // wave 20: tunnels under the floor, bursts up beneath you, sprays fries
+  { name: 'KING EDWARD THE FRIED', song: 'fking', def: { fb: 'lord', color: 0x6a3a8a, hp: 450, speed: 3, dmg: 16, val: 4, scale: 4.2, lift: 0.15 } },                    // wave 25: flies on a hover throne, rains oil, calls down heat lamps
+];
+function fbossAt(n) { return n % 5 === 0 ? FBOSSES[(n / 5 - 1) % 5] : null; }   // after wave 25 they come round again, tougher
+function fryBossMesh(g, def, mat) {
+  const k = def.fb, chrome = std(0xdfe6ee, 0.15, 1), dark = std(0x1c1c1f, 0.4, 0.6), gold = std(0xf2c21a, 0.25, 1);
+  const add = (geo, m, x, y, z, sx, sy, sz, rx = 0, rz = 0) => { const o = mesh(geo, m, x, y, z, sx, sy, sz, g); o.rotation.x = rx; o.rotation.z = rz; o.castShadow = true; return o; };
+  const tor = (r, t, m, y, x = 0, z = 0) => { const o = new T.Mesh(new T.TorusGeometry(r, t, 8, 26), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
+  if (k === 'hank') { // bolted to a giant pogo spring, crash helmet on
+    for (let i = 0; i < 5; i++) tor(0.2, 0.035, chrome, 0.07 + i * 0.075); add(GEO.cyl, dark, 0, 0.02, 0, 0.32, 0.04, 0.32); add(GEO.cyl, dark, 0, 0.42, 0, 0.26, 0.05, 0.26);
+    add(GEO.sphere, std(0xd8261c, 0.3, 0.3), 0, 1.78, -0.02, 0.3, 0.2, 0.31); add(GEO.cone, chrome, 0, 2.02, 0, 0.05, 0.2, 0.05); tor(0.3, 0.025, chrome, 1.72); tor(0.37, 0.05, std(0xf2c21a, 0.6, 0), 0.82);
+  }
+  if (k === 'baron') { // wrapped in foil, butter and sour cream on top, a bull's horns
+    mat.metalness = 0.9; mat.roughness = 0.34;
+    for (const sd of [-1, 1]) { add(GEO.cone, chrome, sd * 0.47, 1.28, 0.08, 0.085, 0.5, 0.085, 0, -sd * 1.05); add(GEO.sphere, dark, sd * 0.3, 1.16, 0.06, 0.1, 0.1, 0.1); }
+    add(GEO.sphere, std(0xf8f6ee, 0.5, 0), 0, 1.5, 0, 0.26, 0.11, 0.26); add(GEO.box, std(0xffd84a, 0.35, 0), 0.03, 1.62, 0.02, 0.2, 0.07, 0.2, 0, 0.12);
+    for (let i = 0; i < 7; i++) add(GEO.box, std(0x4caf3a, 0.5, 0), Math.cos(i * 2.2) * 0.16, 1.6, Math.sin(i * 2.2) * 0.16, 0.035, 0.02, 0.08).rotation.y = i;
+  }
+  if (k === 'mash') { // a heap of mash in a spreading puddle, gravy pooled on top, peas stuck in it
+    const cream = std(0xf2ead8, 0.85, 0), gravy = glossy(0x5a3414), pea = std(0x5fae3a, 0.5, 0);
+    add(GEO.sphere, cream, 0, 0.1, 0, 0.95, 0.16, 0.95); add(GEO.sphere, cream, 0.3, 0.25, -0.2, 0.45, 0.25, 0.45); add(GEO.sphere, cream, -0.35, 0.22, 0.1, 0.4, 0.22, 0.4);
+    add(GEO.sphere, gravy, 0, 1.5, 0, 0.27, 0.07, 0.27); for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4; add(GEO.sphere, gravy, Math.cos(a) * 0.3, 1.32 - (i % 3) * 0.14, Math.sin(a) * 0.3 - 0.05, 0.05, 0.13, 0.04); }
+    for (let i = 0; i < 9; i++) { const a = i * 0.7 + 2.2; add(GEO.sphere, pea, Math.cos(a) * 0.36, 0.7 + (i % 4) * 0.2, Math.sin(a) * 0.36, 0.05, 0.05, 0.05); }
+  }
+  if (k === 'root') { // gone to seed: pale sprouts all over it, a miner's lamp, and a pair of digging claws
+    const sprout = std(0xd9c2e8, 0.6, 0), steel = std(0x8a96a8, 0.22, 1);
+    for (let i = 0; i < 14; i++) { const a = 1.9 + i * 0.36, yy = 0.75 + (i % 5) * 0.2, r = 0.36 - Math.abs(yy - 0.95) * 0.12; add(GEO.cone, sprout, Math.cos(a) * r, yy, Math.sin(a) * r, 0.045, 0.3 + (i % 3) * 0.12, 0.045, Math.sin(a) * 1.1, -Math.cos(a) * 1.1); }
+    add(GEO.box, dark, 0, 1.56, 0.12, 0.2, 0.09, 0.16); add(GEO.sphere, glow(0xffe27a, 3), 0, 1.56, 0.22, 0.06, 0.06, 0.03);
+    for (const sd of [-1, 1]) { add(GEO.box, steel, sd * 0.52, 0.62, 0.22, 0.05, 0.3, 0.26, 0.5); for (let i = 0; i < 3; i++) add(GEO.cone, chrome, sd * 0.52, 0.5, 0.26 + i * 0.09, 0.03, 0.22, 0.03, 2.2); }
+  }
+  if (k === 'lord') { // a king: crown, cape, and a hover throne under him
+    add(GEO.cyl, gold, 0, 1.72, 0, 0.25, 0.12, 0.25); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; add(GEO.cone, gold, Math.cos(a) * 0.23, 1.86, Math.sin(a) * 0.23, 0.045, 0.18, 0.045); add(GEO.sphere, glow(i % 2 ? 0xff2a1a : 0x3ad0ff, 2.5), Math.cos(a) * 0.255, 1.72, Math.sin(a) * 0.255, 0.025, 0.025, 0.025); }
+    add(GEO.box, std(0xa0121a, 0.7, 0), 0, 0.85, -0.37, 0.85, 1.25, 0.04, 0.16); add(GEO.box, std(0xf6f2e8, 0.8, 0), 0, 1.46, -0.3, 0.9, 0.12, 0.1);
+    add(GEO.cyl, dark, 0, 0.1, 0, 0.62, 0.1, 0.62); tor(0.62, 0.04, chrome, 0.1); tor(0.5, 0.03, glow(0xff8a2a, 2.4), 0.03);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5; add(GEO.cyl, dark, Math.cos(a) * 0.6, 0.05, Math.sin(a) * 0.6, 0.13, 0.16, 0.13); add(GEO.cyl, glow(0xffb347, 3), Math.cos(a) * 0.6, -0.04, Math.sin(a) * 0.6, 0.09, 0.02, 0.09); }
+  }
+}
+/* ---------- things bosses leave in the world: shockwaves along the floor, and heat lamp strikes from the roof ---------- */
+const fWaves = [], fZones = [], SHOCK_GEO = new T.TorusGeometry(1, 0.011, 6, 64), DISC_GEO = new T.CircleGeometry(1, 36);
+function shockwave(x, y, z, max, dmg) {
+  const m = new T.Mesh(SHOCK_GEO, new T.MeshBasicMaterial({ color: 0xd9641a, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.set(x, y + 0.14, z); scene.add(m);
+  fWaves.push({ m, x, y, z, r: 0.6, max, dmg, hit: false });
+}
+function heatLamp(x, z, r, delay, dmg) {
+  x = clamp(x, -HX + 2, HX - 2); z = clamp(z, -HZ + 2, HZ - 2); const y = groundAt(x, z, P.y + 0.6), g = new T.Group(); g.position.set(x, y, z); scene.add(g);
+  const disc = new T.Mesh(DISC_GEO, new T.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.12, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06; disc.scale.setScalar(r); g.add(disc);
+  const beam = new T.Mesh(GEO.cyl, new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false })); beam.scale.set(r * 0.92, WALL_H, r * 0.92); beam.position.y = WALL_H / 2; g.add(beam);
+  fZones.push({ g, disc, beam, x, y, z, r, t: delay, t0: delay, dmg, done: 0 });
+}
+function updateBossFx(dt) {
+  for (let i = fWaves.length - 1; i >= 0; i--) {
+    const w = fWaves[i]; w.r += 13 * dt; w.m.scale.set(w.r, w.r, 5); w.m.material.opacity = 0.55 * Math.max(0, 1 - w.r / w.max);
+    if (!w.hit && G.deadT <= 0 && Math.abs(Math.hypot(P.x - w.x, P.z - w.z) - w.r) < 0.7 && P.y - w.y < 0.8 && P.y - w.y > -1) { w.hit = true; hurtPlayer(w.dmg); }   // jump it
+    if (w.r >= w.max) { scene.remove(w.m); w.m.material.dispose(); fWaves.splice(i, 1); }
+  }
+  for (let i = fZones.length - 1; i >= 0; i--) {
+    const q = fZones[i]; q.t -= dt;
+    if (!q.done) { const k = 1 - clamp(q.t / q.t0, 0, 1); q.disc.material.opacity = 0.1 + 0.3 * k * (0.7 + 0.3 * Math.sin(G.time * 30)); q.beam.material.opacity = 0.03 * k;
+      if (q.t <= 0) { q.done = 1; q.t = 0.35; SFX.zap(); SFX.boom(); puff(q.x, q.y + 0.5, q.z, 0xff7a2a, 22, 8, 0.5, 0.22); if (G.deadT <= 0 && Math.hypot(P.x - q.x, P.z - q.z) < q.r && P.y > q.y - 1) hurtPlayer(q.dmg); } }
+    else { q.beam.material.opacity = 0.55 * clamp(q.t / 0.35, 0, 1); q.disc.material.opacity = 0.4 * clamp(q.t / 0.35, 0, 1); if (q.t <= 0) { scene.remove(q.g); q.disc.material.dispose(); q.beam.material.dispose(); fZones.splice(i, 1); } }
+  }
+}
+function fryBoss(d, dt) {
+  const g = d.g, sc = d.sc, k = d.def.fb, dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist, enr = d.hp < d.maxHp * 0.5;
+  d.flinch = Math.max(0, d.flinch - dt * 5); d.off = 0; d.arm = 1; g.visible = true; g.rotation.x = -d.flinch * 0.12; g.rotation.z = 0; g.scale.setScalar(sc);
+  if (d.pt === undefined) { d.ph = 'idle'; d.pt = k === 'lord' ? 12 : k === 'root' ? 3 : 1.2; d.t1 = 1; d.t2 = 3; d.t3 = 7; }
+  if (enr && !d.mad) { d.mad = true; showMsg(d.name + ' IS FURIOUS', 2.2); SFX.roar(); }
+  d.pt -= dt;
+  const face = () => { g.rotation.y = Math.atan2(dx, dz); }, go = (ph, t) => { d.ph = ph; d.pt = t; };
+  const touch = (r, dmg) => { if (dist < r && Math.abs(P.y - d.y) < d.h + 0.5) { d.atk -= dt; if (d.atk <= 0) { d.atk = 0.9; hurtPlayer(dmg); } } };
+  const keepOut = () => { if (shieldUp()) zonePush(d, d.r); pitPush(d, d.r); };
+  if (k === 'hank') { // ---- POGO PETE: crouch, leap at you in a somersault, land in a shockwave you have to jump
+    if (d.ph === 'jump') {
+      const t = clamp(1 - d.pt / d.jd, 0, 1); d.x = lerp(d.j[0], d.j[2], t); d.z = lerp(d.j[1], d.j[3], t); d.y = lerp(d.j[4], d.j[5], t) + Math.sin(Math.PI * t) * 9; g.rotation.x = t * Math.PI * 2; g.scale.set(sc * 0.9, sc * 1.15, sc * 0.9);
+      if (d.pt <= 0) { d.y = d.j[5]; g.rotation.x = 0; SFX.boom(); SFX.thump(); puff(d.x, d.y + 0.3, d.z, 0xffb347, 26, 9, 0.5, 0.22); shockwave(d.x, d.y, d.z, 22, d.dmg);
+        if (Math.hypot(P.x - d.x, P.z - d.z) < d.r + 1 && Math.abs(P.y - d.y) < 2) hurtPlayer(d.dmg * 1.3);
+        d.n = (d.n || 0) + 1; if (enr && d.n % 2) go('crouch', 0.3); else go('idle', enr ? 0.9 : 1.5); }
+    } else if (d.ph === 'crouch') {
+      face(); const q = 0.72 + 0.05 * Math.sin(d.t * 40); g.scale.set(sc * 1.18, sc * q, sc * 1.18);
+      if (d.pt <= 0) { const tg = { x: clamp(P.x, -HX + 3, HX - 3), z: clamp(P.z, -HZ + 3, HZ - 3) }; if (P.y < BAL_H - 1) { if (shieldUp()) zonePush(tg, d.r); pitPush(tg, d.r); }
+        d.j = [d.x, d.z, tg.x, tg.z, d.y, groundAt(tg.x, tg.z, P.y + 0.6)]; d.jd = d.pt = 1.05; d.ph = 'jump'; SFX.jump(); tone('sine', 180, 620, 0.35, 0.12); }
+    } else { face(); d.off = Math.abs(Math.sin(d.t * 5)) * 0.3; touch(d.r + 1, d.dmg); if (d.pt <= 0) go('crouch', enr ? 0.4 : 0.7); }
+  } else if (k === 'baron') { // ---- BARON VON BAKED: the foil turns most damage; he charges in a straight line and is dazed (and soft) when he hits something
+    d.arm = 0.3;
+    if (d.ph === 'charge') {
+      g.rotation.x = 0.3; const sp = (enr ? 31 : 24) * dt; d.x += d.cx * sp; d.z += d.cz * sp; d.off = Math.abs(Math.sin(d.t * 18)) * 0.25;
+      if (Math.random() < 0.7) drop(d.x + rand(-1, 1), 0.2, d.z + rand(-1, 1), rand(-2, 2), rand(1, 3), rand(-2, 2), 0xd8d2c8, 0.5, 0.1, -1, 0);
+      if (!d.gored && dist < d.r + 1.1 && P.y - d.y < d.h && P.y - d.y > -1) { d.gored = true; hurtPlayer(d.dmg * 1.6); P.vy = 9; P.ground = false; }
+      let hit = Math.abs(d.x) > HX - d.r - 0.4 || Math.abs(d.z) > HZ - d.r - 0.4;
+      for (const [px, pz, pr] of PILLARS) if (Math.hypot(d.x - px, d.z - pz) < pr + d.r * 0.7) hit = true;
+      const zx = d.x, zz = d.z; if (shieldUp()) zonePush(d, d.r); if (zx !== d.x || zz !== d.z) hit = true; pitPush(d, d.r);
+      if (hit) { d.x -= d.cx * 0.8; d.z -= d.cz * 0.8; SFX.boom(); SFX.crunch(); puff(d.x + d.cx * d.r, d.y + d.h * 0.5, d.z + d.cz * d.r, 0xdfe6ee, 30, 10, 0.5, 0.2); go('stun', enr ? 2.3 : 3.1); if (!d.told2) { d.told2 = true; showMsg('HE IS DAZED: HIT HIM NOW', 2.4); } }
+      else if (d.pt <= 0) go('idle', 0.6);
+    } else if (d.ph === 'stun') {
+      d.arm = 2; g.rotation.z = Math.sin(d.t * 3) * 0.18; g.rotation.x = 0.1;
+      if (Math.random() < dt * 16) { const a = d.t * 4 + rand(1); spark(d.x + Math.cos(a) * d.r, d.y + d.h + 0.3, d.z + Math.sin(a) * d.r, 0, 0, 0, 0xfff2a8, 0.4, 0.14, 0); }
+      if (d.pt <= 0) { v1.set(d.x, d.y + d.h * 0.9, d.z); for (const o of [-0.3, 0, 0.3]) shoot(v1, 0xffc21a, d.dmg * 0.5, 14, o, 0.42); SFX.throw_(); go('idle', 0.8); }
+    } else if (d.ph === 'aim') {
+      face(); g.rotation.x = 0.16; d.off = Math.abs(Math.sin(d.t * 14)) * 0.12;
+      if (Math.random() < dt * 20) drop(d.x + ux * d.r, d.y + d.h * 0.45, d.z + uz * d.r, ux * 3 + rand(-1, 1), rand(0.5, 2), uz * 3 + rand(-1, 1), 0xf2f2ee, 0.5, 0.09, -1.5, 0);
+      if (d.pt <= 0) { d.cx = ux; d.cz = uz; d.gored = false; go('charge', 2.4); SFX.roar(); }
+    } else {
+      face(); touch(d.r + 1, d.dmg);
+      if (d.pt <= 0) { if (P.y > d.y + 3) { v1.set(d.x, d.y + d.h * 0.9, d.z); for (const o of [-0.4, -0.2, 0, 0.2, 0.4]) shoot(v1, 0xffc21a, d.dmg * 0.5, 15, o, 0.42); SFX.throw_(); go('idle', 1.6); } else go('aim', enr ? 0.7 : 1.1); }
+    }
+  } else if (k === 'mash') { // ---- MOTHER MASH: slow and soft, but every chunk you knock off her gets up and comes for you
+    face(); const q = Math.sin(d.t * 3.2) * 0.07;
+    if (d.ph === 'rear') { g.scale.set(sc * 0.85, sc * 1.3, sc * 0.85); if (d.pt <= 0) { shockwave(d.x, d.y, d.z, 12, d.dmg * 0.8); SFX.splat(); SFX.boom(); puff(d.x, d.y + 0.4, d.z, 0xf2ead8, 26, 8, 0.5, 0.24); go('idle', enr ? 4 : 6.5); } }
+    else { g.scale.set(sc * (1 + q), sc * (1 - q), sc * (1 + q)); const sp = (enr ? 3.4 : 2.5) * dt; if (dist > d.r + 0.6) { d.x += ux * sp; d.z += uz * sp; } keepOut(); touch(d.r + 0.9, d.dmg); if (d.pt <= 0 && dist < 13) go('rear', 0.8); }
+    if (Math.random() < dt * 6) drop(d.x + rand(-1, 1) * d.r, d.y + rand(0.3, 1) * d.h, d.z + rand(-1, 1) * d.r, rand(-0.5, 0.5), 0, rand(-0.5, 0.5), 0xf2ead8, 0.9, rand(0.06, 0.1), 12, 0);
+    d.shed = d.shed ?? 0.89;
+    if (d.hp / d.maxHp < d.shed && dogs.length < 45) { d.shed -= 0.11; SFX.pop(); puff(d.x, d.y + d.h * 0.5, d.z, 0xf2ead8, 20, 7, 0.5, 0.22); for (let n = 0; n < (enr ? 3 : 2); n++) spawnDog(null, { at: { x: d.x, z: d.z, y: d.y }, def: MASHLING }); }
+  } else if (k === 'root') { // ---- OLD ROOTY: goes under the floor where nothing can touch him, hunts you, and bursts up beneath your feet
+    if (d.ph === 'dig') { const t = clamp(1 - d.pt / 0.8, 0, 1); d.off = -d.h * 1.1 * t; g.rotation.y += dt * 10; for (let n = 0; n < 2; n++) drop(d.x + rand(-1.5, 1.5), 0.1, d.z + rand(-1.5, 1.5), rand(-3, 3), rand(3, 7), rand(-3, 3), 0x5a3f22, 0.6, rand(0.07, 0.13), 14, 0); if (d.pt <= 0) go('under', enr ? 2.2 : 3); }
+    else if (d.ph === 'under' || d.ph === 'warn') {
+      d.arm = 0; d.off = -d.h * 1.3; g.visible = false;
+      if (d.ph === 'under') { const sp = (enr ? 13 : 10) * dt; if (dist > 0.6) { d.x += ux * sp; d.z += uz * sp; } keepOut();
+        for (let n = 0; n < 2; n++) drop(d.x + rand(-0.9, 0.9), 0.05, d.z + rand(-0.9, 0.9), rand(-1.5, 1.5), rand(1.5, 4), rand(-1.5, 1.5), 0x5a3f22, 0.5, rand(0.06, 0.12), 14, 0);
+        if (Math.random() < dt * 7) tone('sawtooth', 62, 44, 0.16, 0.09);
+        if (d.pt <= 0 || dist < 0.8) go('warn', 0.6); }
+      else { for (let n = 0; n < 3; n++) { const a = rand(6.28); drop(d.x + Math.cos(a) * 3.8, 0.05, d.z + Math.sin(a) * 3.8, 0, rand(2, 4.5), 0, 0xc9a56b, 0.4, 0.1, 10, 0); }
+        if (d.pt <= 0) { go('erupt', 0.3); SFX.boom(); SFX.thump(); puff(d.x, 0.5, d.z, 0x8a6a3a, 40, 12, 0.7, 0.3); chunk(d.x, 0.5, d.z, 0x6b4a2a, 14, 9, 1.2);
+          if (dist < 4.6 && P.y < 2.5) { hurtPlayer(d.dmg * 1.5); P.vy = 12; P.ground = false; }
+          if (enr && dogs.length < 40) for (let n = 0; n < 3; n++) spawnDog('russet', { at: { x: d.x, z: d.z, y: 0 } }); } }
+    }
+    else if (d.ph === 'erupt') { d.off = -d.h * 1.1 * clamp(d.pt / 0.3, 0, 1); face(); if (d.pt <= 0) { go('up', enr ? 3.4 : 4.6); d.t1 = 0.6; } }
+    else { face(); touch(d.r + 1, d.dmg); d.t1 -= dt;
+      if (d.t1 <= 0 && shots.length < 60) { d.t1 = enr ? 0.75 : 1.0; d.sw = (d.sw || 0) + 1; v1.set(d.x, d.y + d.h * 0.6, d.z); for (let n = 0; n < 5; n++) shoot(v1, 0xe8cf9a, d.dmg * 0.45, 19, (n - 2) * 0.2 + Math.sin(d.sw * 1.7) * 0.1, 0.55); SFX.throw_(); }   // a fan of fries
+      if (d.pt <= 0) go('dig', 0.8); }
+  } else if (k === 'lord') { // ---- KING EDWARD THE FRIED: circles overhead out of reach, until his throne overheats and drops him on the floor
+    if (d.ph === 'ground') {
+      d.arm = 1.5; d.y = Math.max(0, d.y - dt * 12); face();
+      if (d.y <= 0) { const sp = 3 * dt; if (dist > d.r + 0.8) { d.x += ux * sp; d.z += uz * sp; } keepOut(); touch(d.r + 1.1, d.dmg); }
+      if (Math.random() < dt * 14) drop(d.x + rand(-1, 1) * d.r, d.y + 0.3, d.z + rand(-1, 1) * d.r, rand(-0.5, 0.5), rand(1.5, 3.5), rand(-0.5, 0.5), 0x24262a, 1.1, rand(0.1, 0.18), -1, 0);
+      if (d.pt <= 0) { go('fly', enr ? 15 : 12); SFX.power(); }
+    } else {
+      d.y = Math.min(10, d.y + dt * 7); d.ang = (d.ang ?? 0) + dt * (enr ? 0.7 : 0.45); d.x = lerp(d.x, Math.sin(d.ang) * 26, dt * 1.5); d.z = lerp(d.z, Math.cos(d.ang) * 14 - 4, dt * 1.5);
+      d.off = Math.sin(d.t * 2) * 0.3; g.rotation.z = Math.sin(d.t * 1.3) * 0.06; face();
+      if (Math.random() < dt * 20) spark(d.x + rand(-1, 1) * d.r, d.y + d.off, d.z + rand(-1, 1) * d.r, 0, -6, 0, 0xffb347, 0.35, 0.12, 0);
+      d.t1 -= dt; if (d.t1 <= 0 && shots.length < 70) { d.t1 = enr ? 0.55 : 0.85; v1.set(d.x, d.y + 0.3, d.z); shoot(v1, 0xffc21a, d.dmg * 0.3, 15, rand(-0.3, 0.3), 0.3); }   // hot oil
+      d.t2 -= dt; if (d.t2 <= 0) { d.t2 = enr ? 3.2 : 4.6; tone('square', 880, 880, 0.12, 0.08); tone('square', 660, 660, 0.12, 0.08, 0.14); for (let n = 0; n < (enr ? 3 : 1); n++) heatLamp(P.x + (n ? rand(-7, 7) : 0), P.z + (n ? rand(-7, 7) : 0), 3.2, 1.25 + n * 0.25, d.dmg * 1.3); }
+      d.t3 -= dt; if (d.t3 <= 0 && dogs.length < 30) { d.t3 = enr ? 8 : 12; SFX.pop(); for (let n = 0; n < (enr ? 3 : 2); n++) spawnDog('hot', { at: { x: d.x, z: d.z, y: 0 } }); }                      // drops live rounds
+      if (d.pt <= 0) { go('ground', 6); SFX.zap(); if (!d.told2) { d.told2 = true; showMsg('HIS THRONE IS OVERHEATING: GET HIM WHILE HE IS DOWN', 3); } }
+    }
+  }
+  d.x = clamp(d.x, -HX + d.r + 0.2, HX - d.r - 0.2); d.z = clamp(d.z, -HZ + d.r + 0.2, HZ - d.r - 0.2);
 }
 function update(dt) {
   G.time += dt;
