@@ -4161,6 +4161,8 @@ function jumpToWave(n) { // owner's tool: skip straight to the break before any 
 { const mg = $('moneyGrid'); for (let n = 50000; n <= 200000; n += 25000) { const b = document.createElement('button'); b.textContent = '$' + n.toLocaleString(); b.onclick = () => grantMoney(n); mg.appendChild(b); }
   for (const tb of document.querySelectorAll('#ownerTabs button')) tb.onclick = () => { for (const o of document.querySelectorAll('#ownerTabs button')) o.classList.toggle('on', o === tb); for (const p of document.querySelectorAll('.otab')) show(p, p.id === 'tab-' + tb.dataset.t); ownerSay(''); SFX.click(); }; }
 $('btnUnlockAll').onclick = unlockAll;
+$('btnWorld').textContent = FRY ? 'SWITCH TO SAUSAGE WORLD' : 'SWITCH TO FRY WORLD';
+$('btnWorld').onclick = () => { save(); lsSet('gahdFry', '1'); lsSet(MAP_KEY, FRY ? null : 'fry'); ownerSay('Switching worlds...'); setTimeout(() => { location.href = location.pathname; }, 300); };   // saves, then loads the other map
 $('btnOwner').onclick = e => { e.stopPropagation(); openSafe(); };
 $('safeClose').onclick = closeSafe;
 $('btnRestart').onclick = restartNow;

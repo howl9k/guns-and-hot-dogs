@@ -169,6 +169,7 @@ body.cine #wbar,body.paused #wbar{display:none}
 #moneyGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 #moneyGrid button{font-family:Orbitron,sans-serif;font-weight:800;font-size:clamp(11px,2.5vmin,14px);padding:11px 0;border-radius:7px;border:1px solid #2bff88;background:rgba(43,255,136,.16);color:#b6ffd2}
 #moneyGrid button:hover{background:rgba(43,255,136,.35)}
+#btnWorld{margin-top:12px;width:100%;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;font-size:clamp(13px,3vmin,17px);padding:12px;border-radius:8px;border:1px solid #ffd9a8;background:linear-gradient(#ff9a3a,#c24a00);color:#fff;box-shadow:0 0 16px rgba(255,122,26,.6)}
 #btnUnlockAll{margin-top:12px;width:100%;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;font-size:clamp(13px,3vmin,17px);padding:12px;border-radius:8px;border:1px solid #fff2b0;background:linear-gradient(#ffd84a,#c28a00);color:#2a1c00;box-shadow:0 0 16px rgba(255,194,26,.6)}
 #ownerMsg{min-height:1.2em;margin:9px 0 0;font-size:13px;color:#7dffb0}
 @media (max-width:520px){#moneyGrid{grid-template-columns:repeat(2,1fr)}}
@@ -361,7 +362,7 @@ body.cine #prompt{opacity:0}
     <button id="btnRestart2" class="btn big">Restart wave</button>
     <button id="btnOwner">OWNER'S PANEL</button>
     <p id="pauseTip">Click to jump back in</p>
-    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 28</p>
+    <p id="buildTag" style="position:absolute;right:14px;bottom:10px;margin:0;font-size:11px;opacity:.6">build 29</p>
   </div>
 
   <div id="tree" class="overlay hidden">
@@ -405,6 +406,7 @@ body.cine #prompt{opacity:0}
           <div id="moneyGrid"></div>
           <button id="btnUnlockAll">UNLOCK ALL ITEMS</button>
         </div>
+        <button id="btnWorld"></button>
         <p id="ownerMsg"></p>
       </div>
       <div id="safeDoor">
@@ -432,6 +434,6 @@ body.cine #prompt{opacity:0}
   <div id="err"></div>
 </div>
 <script src="three.min.js"></script>
-<script src="game.js?v=28"></script>
+<script src="game.js?v=29"></script>
 </body>
 </html>
