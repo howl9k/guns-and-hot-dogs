@@ -443,14 +443,15 @@ function watchFps(dt) {
 const HX = 44, HZ = 26, WALL_H = 22, BAL_H = 7.5, OUT_X = 80;
 const TUBE = { x: 0, y: 9, z: -16, r: 2.4 };
 const ZONE = { x0: -9, x1: 9, z0: 16, z1: HZ };          // the sell zone behind the shield
-const HOLE = { x: 0, y: 3.5, z: HZ, r: 2.6 };            // a big hole in the back wall
-const SHRED = { x: 0, z: 11.5, hot: 0, queue: [], kick: 0 }, PIT = { x: 0, z: 11.5, r: 2.3 }, INTAKE = { x: 0, y: 0.2, z: 11.5 }, SHRED_T = 0.95, PASTE_T = 2.2;   // the grinder pit, and how long the paste takes to reach the canner
+const HOLE = { x: 0, y: 2.55, z: HZ - 2.5, r: 3.0, tilt: 0.6 };   // a huge chute mouth, leaning back against the wall so it faces out and up
+HOLE.ny = Math.sin(HOLE.tilt); HOLE.nz = -Math.cos(HOLE.tilt); HOLE.beltZ = HOLE.z + (1.17 - HOLE.y) * Math.tan(HOLE.tilt);   // which way it faces, and where the conveyor passes through it
+const SHRED = { x: 0, z: 11.5, hot: 0, queue: [], kick: 0, blood: 0 }, PIT = { x: 0, z: 11.5, r: 2.3 }, INTAKE = { x: 0, y: 0.2, z: 11.5 }, SHRED_T = 2.3, PASTE_T = 2.6;   // the grinder pit, and how long the paste takes to reach the canner
 const CYAN = 0x3df2ff, BLUE = 0x1b7cff, COVER_H = 2.7;
 // raised surfaces: balconies, bridge, stairs, plus solid blocks (shredder and cover)
 let SURF = [
   { x0: -HX, x1: -34, z0: -HZ, z1: HZ, h: BAL_H }, { x0: 34, x1: HX, z0: -HZ, z1: HZ, h: BAL_H }, { x0: -34, x1: 34, z0: 16, z1: HZ, h: BAL_H },
   { x0: -34, x1: -12, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: -12, xh: -34 }, { x0: 12, x1: 34, z0: -HZ, z1: -20, h: BAL_H, ramp: true, xl: 12, xh: 34 },
-  { x0: -3.8, x1: -2.6, z0: 10.8, z1: 12.2, h: 1.3, solid: true }, { x0: -3.4, x1: -1.6, z0: 16.55, z1: 18.25, h: 2.6, solid: true },   // the pump beside the pit, and the canner behind the shield
+  { x0: -3.9, x1: 3.9, z0: HOLE.z - 0.9, z1: HZ, h: 3, solid: true }, { x0: -3.8, x1: -2.6, z0: 10.8, z1: 12.2, h: 1.3, solid: true }, { x0: -3.4, x1: -1.6, z0: 16.55, z1: 18.25, h: 2.6, solid: true },   // the pump beside the pit, and the canner behind the shield
 ];
 const COVERS = [[-15, -5, 6, 1.2], [15, -5, 6, 1.2], [0, -9, 7, 1.2], [-27, 5, 1.2, 6], [27, 5, 1.2, 6], [-10, 6, 4, 1.2], [10, 6, 4, 1.2], [-24, -13, 1.2, 5], [24, -13, 1.2, 5]];
 for (const [x, z, w, d] of COVERS) SURF.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: COVER_H, solid: true, cover: true });
@@ -813,13 +814,14 @@ const worldStart = scene.children.length;
   const stripeM = new T.MeshStandardMaterial({ map: stripe, roughness: 0.3, metalness: 0.6, emissiveMap: stripe, emissive: new T.Color(0xff5522), emissiveIntensity: 1.1 });
   const pwall = new T.Mesh(new T.CylinderGeometry(PIT.r, PIT.r * 0.72, 1.9, 44, 1, true), std(0x2a0c10, 0.25, 0.7, { side: T.BackSide })); pwall.position.y = -0.95; pitG.add(pwall);
   anim.pitGlow = new T.Mesh(new T.CircleGeometry(PIT.r * 0.72, 36), new T.MeshBasicMaterial({ color: 0x3a0406, fog: false })); anim.pitGlow.rotation.x = -Math.PI / 2; anim.pitGlow.position.y = -1.88; pitG.add(anim.pitGlow);
+  anim.pitBlood = new T.Mesh(new T.CircleGeometry(PIT.r * 0.9, 36), new T.MeshStandardMaterial({ color: 0x5a0408, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.92 })); anim.pitBlood.rotation.x = -Math.PI / 2; anim.pitBlood.position.y = -1.86; anim.pitBlood.visible = false; pitG.add(anim.pitBlood); anim.rollMat = null;
   for (const [r, tb, m, y] of [[PIT.r + 0.1, 0.13, steelG, 0.08], [PIT.r + 0.32, 0.03, glow(0xff5a22, 1.6), 0.04], [PIT.r - 0.12, 0.05, chromeG, -0.05]]) { const t = new T.Mesh(new T.TorusGeometry(r, tb, 10, 56), m); t.rotation.x = Math.PI / 2; t.position.y = y; pitG.add(t); }
   const hz2 = new T.Mesh(new T.RingGeometry(PIT.r + 0.45, PIT.r + 1.0, 56, 1), new T.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.05, depthWrite: false })); hz2.rotation.x = -Math.PI / 2; hz2.position.y = 0.013; pitG.add(hz2);
   const rollMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.95, emissive: new T.Color(0xff3300), emissiveIntensity: 0.04, envMapIntensity: 1 });
   const roller = (len, rad) => { const p = [[new T.CylinderGeometry(rad, rad, len, 16), M4(0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2), 0x4a5568]]; for (let i = 0, n = Math.floor(len / 0.33); i < n; i++) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + i * 0.5; p.push([GEO.cone, M4(-len / 2 + 0.2 + i * 0.33, Math.cos(a) * (rad + 0.08), Math.sin(a) * (rad + 0.08), 0.09, 0.28, 0.09, a + Math.PI / 2, 0, 0), 0x7d8898]); } return merge(p); };
   const bigRoll = roller(4.0, 0.42), smallRoll = roller(2.6, 0.3);
   for (const s of [-1, 1]) { // two big toothed rollers turning inward, and a second pair of cutters deeper down, set crossways
-    const r = new T.Mesh(bigRoll, rollMat); r.position.set(0, -0.42, s * 0.52); pitG.add(r); anim.rollers.push({ m: r, dir: -s });
+    anim.rollMat = rollMat; const r = new T.Mesh(bigRoll, rollMat); r.position.set(0, -0.42, s * 0.52); pitG.add(r); anim.rollers.push({ m: r, dir: -s });
     const r2 = new T.Mesh(smallRoll, rollMat); r2.rotation.y = Math.PI / 2; const hold = new T.Group(); hold.position.set(s * 0.4, -1.2, 0); hold.rotation.y = Math.PI / 2; const inner = new T.Mesh(smallRoll, rollMat); hold.add(inner); pitG.add(hold); anim.rollers.push({ m: inner, dir: s });
     box(0.14, 0.5, 2.9, steelG, s * 2.05, -0.3, 0, pitG);                                                                                   // bearing blocks
   }
@@ -831,9 +833,18 @@ const worldStart = scene.children.length;
   { const dial = new T.Mesh(new T.CircleGeometry(0.2, 24), glow(0xcfe6ff, 1.2)); dial.position.set(-3.2, 0.72, sz - 0.705); dial.rotation.y = Math.PI; scene.add(dial); anim.needle = box(0.02, 0.17, 0.01, glow(0xff2d2d, 3), -3.2, 0.72, sz - 0.71); }
   // the glass pipe: up out of the pump, over the top of the shield, and down into the canner
   anim.pipe = new T.CatmullRomCurve3([[-3.2, 1.3, sz - 0.25], [-3.2, 2.7, sz - 0.2], [-3.2, 3.55, sz + 0.9], [-3.05, 3.6, 14.6], [-2.6, 3.5, 16.4], [-2.5, 3.1, 17.3], [-2.5, 2.55, 17.4]].map(p => new T.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.3);
-  const glassP = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.34, 22), new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.2, roughness: 0.03, metalness: 0, depthWrite: false, envMapIntensity: 1.6 })); glassP.renderOrder = 4; scene.add(glassP);
+  const glassP = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.34, 22), new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0, depthWrite: false, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.02, side: T.DoubleSide })); glassP.renderOrder = 4; scene.add(glassP);
+  { const edge = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.355, 22), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {}, vertexShader: 'varying float vF; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float vF; void main(){ float f = clamp(pow(clamp(vF, 0.0, 1.0), 3.0), 0.0, 1.0); gl_FragColor = vec4(vec3(0.45, 0.75, 1.0) * f * 0.5, 1.0); }' })); edge.renderOrder = 5; scene.add(edge);   // the thick rim of the glass catching the light
+    const sludgeTex = canvasTex(256, 256, (g, w) => { g.fillStyle = '#b8605c'; g.fillRect(0, 0, w, w); for (let i = 0; i < 420; i++) { const r = rand(3, 13); g.fillStyle = ['#7a0a10', '#d99088', '#e8b0a4', '#94201e', '#c9746c', '#f0d8c8'][i % 6]; g.globalAlpha = rand(0.35, 0.9); g.beginPath(); g.ellipse(rand(w), rand(w), r * rand(1, 2.4), r, 0, 0, 6.3); g.fill(); } });
+    sludgeTex.wrapS = sludgeTex.wrapT = T.RepeatWrapping; sludgeTex.repeat.set(7, 2);
+    anim.sludge = new T.Mesh(new T.TubeGeometry(anim.pipe, 120, 0.25, 12), new T.MeshStandardMaterial({ map: sludgeTex, roughness: 0.16, metalness: 0 })); anim.sludge.visible = false; anim.sludge.frustumCulled = false; scene.add(anim.sludge); anim.sludgeTex = sludgeTex; }
   anim.pipeStain = new T.Mesh(new T.TubeGeometry(anim.pipe, 72, 0.31, 16), new T.MeshStandardMaterial({ color: 0x6e050b, roughness: 0.15, transparent: true, opacity: 0, depthWrite: false })); anim.pipeStain.renderOrder = 3; scene.add(anim.pipeStain);
-  for (const t of [0.02, 0.2, 0.4, 0.6, 0.8, 0.98]) { const c = new T.Mesh(new T.TorusGeometry(0.36, 0.045, 8, 28), chromeG), p = anim.pipe.getPoint(t); c.position.copy(p); c.lookAt(p.clone().add(anim.pipe.getTangent(t))); scene.add(c); }
+  for (const t of [0.02, 0.2, 0.4, 0.6, 0.8, 0.98]) { // bolted flanges where the glass sections join
+    const c = new T.Group(), p = anim.pipe.getPoint(t); c.position.copy(p); c.lookAt(p.clone().add(anim.pipe.getTangent(t))); scene.add(c);
+    for (const dz of [-0.035, 0.035]) { const f = new T.Mesh(new T.CylinderGeometry(0.43, 0.43, 0.035, 24, 1, true), steelG); f.material.side = T.DoubleSide; f.rotation.x = Math.PI / 2; f.position.z = dz; const rg = new T.Mesh(new T.RingGeometry(0.345, 0.43, 24), steelG); rg.position.z = dz * 1.5; c.add(f, rg); }
+    c.add(new T.Mesh(new T.TorusGeometry(0.36, 0.03, 8, 28), new T.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 })));   // rubber gasket
+    for (let k = 0; k < 8; k++) { const b = new T.Mesh(GEO.cylLo, chromeG); b.scale.set(0.022, 0.13, 0.022); b.rotation.x = Math.PI / 2; b.position.set(Math.cos(k / 8 * 6.283) * 0.4, Math.sin(k / 8 * 6.283) * 0.4, 0); c.add(b); }
+  }
   for (const z of [13.2, 15.2]) { box(0.07, 3.3, 0.07, steelG, -3.1, 1.65, z); box(0.5, 0.06, 0.07, steelG, -3.1, 3.2, z); }                 // pipe stands
   anim.pasteMesh = new T.InstancedMesh(GEO.ball, isTouch ? new T.MeshStandardMaterial({ roughness: 0.2 }) : new T.MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 }), 150);
   for (let i = 0; i < 150; i++) anim.pasteMesh.setColorAt(i, new T.Color(1, 1, 1)); anim.pasteMesh.count = 0; anim.pasteMesh.frustumCulled = false; scene.add(anim.pasteMesh);
@@ -848,14 +859,24 @@ const worldStart = scene.children.length;
   const zs = (w, x, z, ry) => { const m = new T.Mesh(new T.PlaneGeometry(w, zh), holoMat(CYAN, 3, 2.2, 1)); m.position.set(x, zh / 2, z); m.rotation.y = ry; m.renderOrder = 4; scene.add(m); anim.zoneShields.push(m); };
   zs(zw, 0, ZONE.z0, 0); zs(zd, ZONE.x0, (ZONE.z0 + ZONE.z1) / 2, Math.PI / 2); zs(zd, ZONE.x1, (ZONE.z0 + ZONE.z1) / 2, Math.PI / 2);
   for (const x of [ZONE.x0, ZONE.x1]) { box(0.3, zh, 0.3, darkM, x, zh / 2, ZONE.z0); box(0.34, zh, 0.1, neonC, x, zh / 2, ZONE.z0 - 0.16); }
-  for (const z of [18.5, 23.5]) box(zw - 2, 0.1, 0.6, glow(0xcfe6ff, 2.4), 0, BAL_H - 0.56, z);
+  for (const z of [18.5, 21.5]) box(zw - 2, 0.1, 0.6, glow(0xcfe6ff, 2.4), 0, BAL_H - 0.56, z);
   const hz = HZ - 0.06, face = m => { m.rotation.y = Math.PI; return m; };
-  face(mesh(new T.CircleGeometry(HOLE.r, 56), new T.MeshBasicMaterial({ color: 0x000103 }), HOLE.x, HOLE.y, hz));
-  face(mesh(new T.CircleGeometry(HOLE.r, 56), holoMat(BLUE, 1, 3.2), HOLE.x, HOLE.y, hz - 0.03));
-  for (const [r, tb, m] of [[HOLE.r + 0.2, 0.3, std(0x1a2436, 0.2, 0.95)], [HOLE.r - 0.05, 0.06, glow(CYAN, 3.5)], [HOLE.r + 0.62, 0.04, glow(BLUE, 3)]]) { const t = new T.Mesh(new T.TorusGeometry(r, tb, 12, 64), m); t.position.set(HOLE.x, HOLE.y, hz - 0.12); scene.add(t); }
-  for (const [r, spd] of [[HOLE.r * 0.74, 0.5], [HOLE.r * 0.46, -0.8]]) { const rg = new T.Mesh(new T.RingGeometry(r - 0.12, r, 48, 1), holoMat(CYAN, 2, 2.2)); rg.rotation.y = Math.PI; rg.position.set(HOLE.x, HOLE.y, hz - 0.07); scene.add(rg); anim.spin.push({ m: rg, spd, ax: 'z' }); }
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; mesh(GEO.ball, std(0xdfe6ee, 0.15, 1), HOLE.x + Math.cos(a) * (HOLE.r + 0.2), HOLE.y + Math.sin(a) * (HOLE.r + 0.2), hz - 0.42, 0.09); }
-  sign(4.4, 0.95, neonText(512, 112, (g, w, h) => { txt(g, 'SELL', w / 2, h / 2 + 2, '900 92px Arial Black, Arial', '#3df2ff', 14); }, 1.9), HOLE.x, 6.6, HZ - 0.3, Math.PI);
+  { // the SELL chute: a huge polished funnel, tipped back at an angle, swallowing cans
+    const g = new T.Group(), R = HOLE.r; g.position.set(HOLE.x, HOLE.y, HOLE.z); g.rotation.set(HOLE.tilt, Math.PI, 0); scene.add(g);
+    const gloss = isTouch ? std(0x0a1a3a, 0.08, 0.9) : new T.MeshPhysicalMaterial({ color: 0x0a1a3a, roughness: 0.05, metalness: 0.9, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
+    const inner = gloss.clone(); inner.side = T.DoubleSide; inner.color.set(0x10306a); inner.emissive = new T.Color(0x0a2a66); inner.emissiveIntensity = 0.35;
+    const fun = new T.Mesh(new T.LatheGeometry([[R, 0], [R * 0.93, -0.3], [R * 0.76, -0.9], [R * 0.56, -1.6], [R * 0.42, -2.2], [R * 0.36, -2.8]].map(p => new T.Vector2(p[0], p[1])), 64), inner); fun.rotation.x = Math.PI / 2; g.add(fun);   // the mirror-smooth throat
+    const drum = new T.Mesh(new T.CylinderGeometry(R + 0.34, R + 0.34, 3.4, 56, 1, true), gloss); drum.rotation.x = Math.PI / 2; drum.position.z = -1.55; g.add(drum);
+    const back = new T.Mesh(new T.CircleGeometry(R + 0.34, 56), new T.MeshBasicMaterial({ color: 0x000103, side: T.DoubleSide })); back.position.z = -3.25; g.add(back);
+    const lipR = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.36, 64), gloss); lipR.position.z = 0.15; g.add(lipR);
+    for (const [r, tb, m, z] of [[R + 0.17, 0.3, gloss, 0.12], [R - 0.12, 0.04, glow(CYAN, 1.5), 0.2], [R + 0.56, 0.03, glow(BLUE, 1.6), 0.05]]) { const t = new T.Mesh(new T.TorusGeometry(r, tb, 14, 72), m); t.position.z = z; g.add(t); }
+    const throat = new T.Mesh(new T.CircleGeometry(R * 0.37, 40), new T.MeshBasicMaterial({ color: 0x000103 })); throat.position.z = -2.78; g.add(throat);
+    const sw = new T.Mesh(new T.CircleGeometry(R * 0.36, 40), holoMat(BLUE, 1, 3.2)); sw.position.z = -2.74; g.add(sw);
+    for (const [r, z, spd] of [[R * 0.84, -0.62, 0.5], [R * 0.62, -1.4, -0.8], [R * 0.45, -2.1, 1.2]]) { const rg = new T.Mesh(new T.TorusGeometry(r, 0.028, 6, 56, 4.4), glow(CYAN, 2.2)); rg.position.z = z; g.add(rg); anim.spin.push({ m: rg, spd, ax: 'z' }); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, b = new T.Mesh(GEO.ball, chromeG); b.scale.setScalar(0.1); b.position.set(Math.cos(a) * (R + 0.17), Math.sin(a) * (R + 0.17), 0.42); g.add(b); }
+    const sg = new T.Mesh(new T.PlaneGeometry(5, 1.02), neonText(512, 100, (g2, w, h) => { txt(g2, 'SELL', w / 2, h / 2 + 2, '900 88px Arial Black, Arial', '#3df2ff', 14); }, 1.9)); sg.position.set(0, R + 0.78, 0.6); sg.rotation.x = HOLE.tilt; g.add(sg);
+    for (const sx of [-1, 1]) { const leg = box(0.5, 2.4, 0.5, steelG, sx * (R + 0.1), 1.2, HOLE.z - 1.1); leg.rotation.x = -0.25; }   // struts propping it up
+  }
   anim.signLocked = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  LOCKED', w / 2, h / 2, '900 86px Arial Black, Arial', '#ff2d5e', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
   anim.signOpen = sign(9, 1.3, neonText(1024, 150, (g, w, h) => { txt(g, 'SELL ZONE  OPEN', w / 2, h / 2, '900 86px Arial Black, Arial', '#3df2ff', 14); }, 2), 0, BAL_H + 2.2, ZONE.z0 - 0.3, Math.PI);
   // the exit, upstairs on the bridge: a heavy blast door. Pay here to leave
@@ -970,6 +991,13 @@ const blobLight = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(
     const t = mistTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rp * 1.6, rp);
     const m = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2), new T.MeshBasicMaterial({ map: t, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, color: 0x2f66ff, fog: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 5; W.add(m); anim.mist.push(t);
   }
+  { const pt = canvasTex(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    anim.puffs = []; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + rand(0.4), r = rand(1.5, 8), sp = new T.Sprite(new T.SpriteMaterial({ map: pt, transparent: true, opacity: rand(0.07, 0.13), blending: T.AdditiveBlending, depthWrite: false, color: 0x86aaff, fog: false })); sp.scale.set(rand(6, 11), rand(3, 5), 1); sp.position.set(TUBE.x + Math.cos(a) * r, rand(0.7, 2.6), TUBE.z + 2.5 + Math.sin(a) * r * 0.8); sp.renderOrder = 6; W.add(sp); refl.hide.push(sp); anim.puffs.push({ m: sp, x: sp.position.x, y: sp.position.y, ph: rand(6.28) }); } }
+  { const fade = canvasTex(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#999'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    for (const [dy, op, sz] of [[0.3, 0.2, 26], [1.0, 0.16, 22], [2.0, 0.11, 18], [3.4, 0.07, 14]]) { // cold mist rolling off the hot dog tube
+      const t = mistTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(sz / 11, sz / 11);
+      const m = new T.Mesh(new T.PlaneGeometry(sz, sz), new T.MeshBasicMaterial({ map: t, alphaMap: fade, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, color: 0x8fb4ff, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(TUBE.x, dy, TUBE.z + 3); m.renderOrder = 5; W.add(m); anim.mist.push(t); refl.hide.push(m);
+    } }
   for (const [w, d, x, z] of [[10, HZ * 2, -39, 0], [10, HZ * 2, 39, 0], [68, 10, 0, 21]]) for (const [dy, op] of [[0.4, 0.075], [1.2, 0.05], [2.2, 0.03]]) { // a thin haze hanging over the balcony
     const t = mistTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 13, d / 13);
     const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ map: t, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, color: 0x7fa8ff, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, BAL_H + dy, z); m.renderOrder = 5; W.add(m); anim.mist.push(t); refl.hide.push(m);
@@ -1228,18 +1256,18 @@ function updateCans(dt) {
     if (grabbing && !locked && suckToward(c, vr, P.carry.length < cap)) { P.carry.push({ k: 1, val: c.val, gold: c.gold }); SFX.pickup(); P.gulp = 1; cans[i] = cans[cans.length - 1]; cans.pop(); continue; }
     if (U.belt && G.level === 'main' && !c.thrown && c.z >= BELT.z0 - 0.15 && c.z < BELT.surf.z1 && Math.abs(c.x) < 1.15 && Math.abs(c.y - (BELT.y + 0.17)) < 0.09 && Math.abs(c.vy) < 2.5) { // riding the conveyor
       c.z += BELT.spd[U.belt] * dt; c.x = clamp(c.x, -0.85, 0.85); c.y = BELT.y + 0.17; c.vx = c.vy = c.vz = 0; c.rx = c.rz = 0; c.rest = true;
-      if (c.z >= BELT.surf.z1) { if (U.belt >= 4) { sellCan(i); continue; } c.rest = false; c.z = BELT.surf.z1 + 0.12; c.vz = BELT.spd[U.belt]; c.vy = 1.2; }   // sold at the hole, or tipped off the end
+      if (c.z >= Math.min(BELT.surf.z1, U.belt >= 4 ? HOLE.beltZ : 99)) { if (U.belt >= 4) { sellCan(i); continue; } c.rest = false; c.z = BELT.surf.z1 + 0.12; c.vz = BELT.spd[U.belt]; c.vy = 1.2; }   // sold at the hole, or tipped off the end
       continue;
     }
     if (c.rest) continue;
     c.vy -= 20 * dt;
-    const hx = HOLE.x - c.x, hy = HOLE.y - c.y, hd = Math.hypot(hx, hy), inZ = c.thrown && c.z > ZONE.z0 && Math.abs(c.x) < ZONE.x1;
+    const hx = HOLE.x - c.x, hy = HOLE.y - c.y, hzz = HOLE.z - c.z, hn = -(hy * HOLE.ny + hzz * HOLE.nz), hd = Math.hypot(hx, hy + hn * HOLE.ny, hzz + hn * HOLE.nz), inZ = c.thrown && c.z > ZONE.z0 && Math.abs(c.x) < ZONE.x1;   // hn: how far in front of the mouth, hd: how far off its centre
     if (inZ) { c.vx += hx * 5 * dt; c.vy += (hy * 5 + 14) * dt; }   // pulled toward the hole in the wall
     const gy = groundAt(c.x, c.z, c.y) + 0.17;
     c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.spin * dt; c.rz += c.spin * 0.7 * dt;
     if (Math.abs(c.x) > HX - 0.3) { c.x = Math.sign(c.x) * (HX - 0.3); c.vx *= -0.4; }
     if (Math.abs(c.z) > HZ - 0.3) { c.z = Math.sign(c.z) * (HZ - 0.3); c.vz *= -0.4; }
-    if (inZ && c.z > HZ - 0.7 && hd < HOLE.r + 0.3) { sellCan(i); continue; }
+    if (inZ && hn < 0.35 && hd < HOLE.r + 0.2) { sellCan(i); continue; }
     if (G.level === 'main' && c.y < 0.7 && Math.hypot(PIT.x - c.x, PIT.z - c.z) < PIT.r - 0.1) { // the shredder doesn't take cans
       const dx = P.x - c.x, dy = P.y + 1.2 - c.y, dz = P.z - c.z, l = Math.hypot(dx, dy, dz) || 1; c.vx = dx / l * 17; c.vy = dy / l * 17 + 4; c.vz = dz / l * 17; c.thrown = false; c.noGrab = 0.4; c.spin = 14; SHRED.hot = 0.3; SFX.pop(); SFX.click();
       puff(c.x, c.y, c.z, 0xffb347, 5, 3, 0.3, 0.07); if (G.time - (G.spitT || -9) > 4) { G.spitT = G.time; showMsg('THE SHREDDER SPITS CANS BACK OUT', 2); }
@@ -1772,7 +1800,7 @@ const corpses = [];
 function freeCorpse(c) { scene.remove(c.g); c.g.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); c.mat.dispose(); }
 function shredValue(c) { SHRED.queue.push({ t: PASTE_T + rand(0.4), val: c.val, gold: c.gold }); }   // the can appears once the paste has made it down the pipe
 const paste = []; // blobs of hot dog paste and blood on their way through the glass pipe
-function emitPaste(col, gold) { for (let k = 0; k < 18; k++) paste.push({ t: -k * 0.03 - rand(0.02), sp: 1 / PASTE_T * rand(0.93, 1.07), a: rand(6.28), r: rand(0, 0.19), s: rand(0.09, 0.2), w: rand(-3, 3), col: k % 3 === 0 ? 0x6e050b : gold ? 0xd9a400 : k % 3 === 1 ? 0xd98a8a : col }); }
+function emitPaste(col, gold) { for (let k = 0; k < 22; k++) paste.push({ t: -k * 0.012 - rand(0.01), sp: 1 / PASTE_T * rand(0.93, 1.07), a: rand(6.28), r: rand(0.12, 0.2), s: rand(0.08, 0.15), w: rand(-3, 3), col: k % 3 === 0 ? 0x6e050b : gold ? 0xd9a400 : k % 3 === 1 ? 0xd98a8a : col }); }
 function updatePaste(dt) {
   const m = anim.pasteMesh, st = anim.pipeStain.material; let n = 0;
   for (let i = paste.length - 1; i >= 0; i--) { const p = paste[i]; p.t += dt * p.sp; if (p.t >= 1) paste.splice(i, 1); }
@@ -1781,6 +1809,9 @@ function updatePaste(dt) {
     dummy.position.set(v1.x + Math.cos(p.a) * p.r, v1.y + Math.sin(p.a) * p.r * 0.8, v1.z + Math.sin(p.a * 1.3) * p.r * 0.6); dummy.rotation.set(p.a, p.a * 0.7, 0); dummy.scale.set(p.s * sq, p.s / sq, p.s * 1.3); dummy.updateMatrix();
     m.setMatrixAt(n, dummy.matrix); m.setColorAt(n, tmpCol.set(p.col)); n++;
   }
+  { let lo = 2, hi = -1; for (const p of paste) { if (p.t > hi) hi = p.t; if (p.t < lo) lo = p.t; } const S = anim.sludge; S.visible = hi > 0.01;   // the sludge fills the pipe from the back of the slug to the front
+    if (S.visible) { const a = Math.floor(clamp(lo, 0, 1) * 120), b = Math.ceil(clamp(hi, 0, 1) * 120); S.geometry.setDrawRange(a * 72, Math.max(1, b - a) * 72); anim.sludgeTex.offset.x -= dt * 3.2; anim.sludgeTex.offset.y += dt * 0.4;
+      if (hi > 0.97 && Math.random() < dt * 30) drop(-2.5 + rand(-0.15, 0.15), 2.7, 17.4 + rand(-0.15, 0.15), rand(-0.6, 0.6), rand(0, 1.5), rand(-0.6, 0.6), 0x8a0a10, 0.8, rand(0.04, 0.07), 15, 0); } }
   m.count = n; st.opacity = clamp(st.opacity + (n ? dt * 0.55 : -dt * 0.035), 0, 0.5); anim.pipeStain.visible = st.opacity > 0.01;   // the glass stays smeared red for a while
   if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 }
@@ -1896,6 +1927,14 @@ function slashHit(d, dmg) { // a katana cut: a long gash across the body, blood 
   P.bladeBlood = Math.min(0.85, (P.bladeBlood || 0) + 0.22); slicePx = px; slicePz = pz; damageDog(d, dmg, hx, hy, hz);
 }
 let slicePx = 1, slicePz = 0;
+function forkHit(d, dmg) { // the tines go in: three neat holes, the hot dog is skewered for a moment, and blood comes out when the fork does
+  const dx = d.x - P.x, dz = d.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, px = -uz, pz = ux, by = d.y + d.off;
+  const hx = d.x - ux * d.r, hz = d.z - uz * d.r, hy = clamp(P.y + 1.35, by + 0.35 * d.sc, by + 1.25 * d.sc), big = d.boss || d.def.elite, sp = 0.09 * Math.min(d.sc, 1.6);
+  if (d.body && d.hp > dmg) for (const q of [-1, 0, 1]) gouge(d.body, d.mat.color, hx + px * q * sp, hy, hz + pz * q * sp, 0.13, big ? Math.max(0.4, 1.5 / d.sc) : 1);
+  for (const q of [-1, 0, 1]) for (let k = 0; k < 4; k++) drop(hx + px * q * sp, hy, hz + pz * q * sp, -ux * rand(1.5, 5) + rand(-0.6, 0.6), rand(0.3, 2.6), -uz * rand(1.5, 5) + rand(-0.6, 0.6), BLOOD(), 1.3, rand(0.03, 0.06), 15, 1);   // three little jets back along the fork
+  P.stuck = 0.16; SFX.cut(); SFX.splat(); damageDog(d, dmg, hx, hy, hz);
+  if (d.hp > 0 && !d.boss) { d.stun = 0.4; d.kx -= ux * 4.4 / d.sc; d.kz -= uz * 4.4 / d.sc; }   // held on the tines, then yanked a step toward you as it comes free
+}
 function sliceCorpse(c) { // a body on the floor can be cut in two as well
   const i = corpses.indexOf(c); if (i >= 0) corpses.splice(i, 1); scene.remove(c.g); const b = c.g.children[0];
   splitBody({ x: c.x, y: c.y, z: c.z, rx: c.rx, ry: c.ry, rz: c.rz, sc: c.sc, geo: b.geometry, own: b.userData.own, mat: c.mat, col: c.col, val: c.val, cook: c.cook, raw: c.raw, px: Math.cos(P.yaw) * P.side, pz: -Math.sin(P.yaw) * P.side });
@@ -1969,21 +2008,29 @@ function updateCorpses(dt) {
   const grabbing = isSucking(), vr = VAC_R[U.vac], cap = VAC_CAP[U.vac];
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i];
-    if (c.shred !== undefined) { // dragged down between the rollers and chewed up
-      const was = c.shred; c.shred -= dt; const e = 1 - clamp(c.shred / SHRED_T, 0, 1), in1 = Math.min(1, e * 2.6), col = c.gold ? 0xd9a400 : c.silver ? 0x9aa6b6 : BLOOD(); SHRED.hot = 0.75;
-      const sink = Math.max(0, e - 0.38) / 0.62, sq = Math.max(0.06, 1 - sink * 0.94);
-      c.g.position.set(lerp(c.sx0, PIT.x + c.sox, in1) + rand(-0.05, 0.05), lerp(c.sy0, -0.05, in1) - sink * 0.8 + rand(-0.04, 0.04), lerp(c.sz0, PIT.z, in1) + rand(-0.03, 0.03));
-      c.g.rotation.set(e * 9, 0, Math.PI / 2 + Math.sin(e * 34) * 0.14); c.g.scale.set(c.sc * sq, c.sc * (0.7 + 0.3 * sq), c.sc * sq);                 // lying along the rollers, turning and juddering as the teeth bite
-      if (e > 0.3) { // a fountain of blood and meat out of the pit
-        for (let q = 0; q < 4; q++) drop(PIT.x + c.sox + rand(-0.9, 0.9), 0.05, PIT.z + rand(-0.5, 0.5), rand(-2.6, 2.6), rand(4, 10.5), rand(-2.6, 2.6), q ? col : 0x8a3418, 1.5, rand(0.04, 0.09), 15, 1);
-        if (Math.random() < 0.7) { chunk(PIT.x + c.sox + rand(-0.6, 0.6), 0.1, PIT.z + rand(-0.3, 0.3), c.col, 1, 3.5, 1.1); chunks[chunks.length - 1].vy = rand(4, 9); }
-        if (Math.random() < 0.25) organs(PIT.x + c.sox, 0.2, PIT.z, 1, c.sc);
-        if (Math.random() < 0.4) spark(PIT.x + c.sox + rand(-1, 1), -0.2, PIT.z + rand(-0.5, 0.5), rand(-3, 3), rand(3, 7), rand(-3, 3), 0xffb347, 0.4, 0.06, 14);
-        if (Math.floor(was * 7) !== Math.floor(c.shred * 7)) SFX.crunch();
+    if (c.shred !== undefined) { // it drops onto the rollers, the teeth catch it, and it is slowly crushed flat and dragged down through the gap
+      const was = c.shred; c.shred -= dt; const e = 1 - clamp(c.shred / SHRED_T, 0, 1), in1 = smooth(Math.min(1, e / 0.16)), col = c.gold ? 0xd9a400 : c.silver ? 0x9aa6b6 : BLOOD(); SHRED.hot = 0.75;
+      const cr = clamp((e - 0.16) / 0.84, 0, 1), bite = Math.floor(cr * 9) / 9, sq = lerp(bite, cr, 0.35), bx = PIT.x + c.sox, jolt = Math.floor(was * 8) !== Math.floor(c.shred * 8) && cr > 0;   // it goes down a bite at a time
+      c.g.position.set(lerp(c.sx0, bx, in1) + rand(-0.02, 0.02) * (cr > 0), lerp(c.sy0, 0.06 * c.sc, in1) - sq * (0.75 + 0.3 * c.sc) + (cr > 0 ? rand(-0.025, 0.025) : 0), lerp(c.sz0, PIT.z, in1));
+      c.g.rotation.set(lerp(c.rx || 0, 0, in1) + Math.sin(e * 50) * 0.05 * (cr > 0), 0, lerp(c.rz || 0, Math.PI / 2, in1));
+      c.g.scale.set(c.sc * (1 + sq * 1.5), c.sc * (1 + sq * 0.35), c.sc * Math.max(0.1, 1 - sq * 1.15));                                               // squeezed thin between the rollers, squashed out long below them
+      if (cr > 0) {
+        SHRED.blood = Math.min(1, SHRED.blood + dt * 0.3);
+        for (let q = 0; q < 2; q++) drop(bx + rand(-0.8, 0.8) * c.sc, -0.05, PIT.z + rand(-0.12, 0.12), rand(-1.2, 1.2), rand(1.5, 4.5), (q ? 1 : -1) * rand(0.5, 3), col, 1.5, rand(0.04, 0.09), 15, 1);   // blood squeezing out along the gap
+        if (Math.random() < dt * 14) drop(bx + rand(-0.7, 0.7), -0.3, PIT.z + rand(-0.4, 0.4), 0, rand(-1, 0.5), 0, 0x8a0a10, 1.2, rand(0.07, 0.12), 15, 1);
+        if (jolt) { // each bite: a crunch, a burst of blood and a few bits thrown clear
+          SFX.crunch();
+          for (let q = 0; q < 16; q++) { const a = rand(6.28), sp = rand(1.5, 5.5); drop(bx + rand(-0.8, 0.8), 0, PIT.z, Math.cos(a) * sp, rand(4, 9.5), Math.sin(a) * sp, q % 5 ? col : 0x8a3418, 1.6, rand(0.05, 0.1), 15, 1); }
+          chunk(bx + rand(-0.6, 0.6), 0.1, PIT.z + rand(-0.3, 0.3), c.col, 2, 3.5, 1.1); chunks[chunks.length - 1].vy = rand(4, 8);
+          if (Math.random() < 0.5) organs(bx, 0.2, PIT.z, 1, c.sc);
+          for (let q = 0; q < 3; q++) spark(bx + rand(-1, 1), -0.2, PIT.z + rand(-0.5, 0.5), rand(-3, 3), rand(3, 7), rand(-3, 3), 0xffb347, 0.4, 0.06, 14);
+          if (Math.random() < 0.6) { const a = rand(6.28), rr = PIT.r + rand(0.5, 1.9); splat(PIT.x + Math.cos(a) * rr, 0, PIT.z + Math.sin(a) * rr, rand(0.5, 1.1), BLOOD(), false, Math.PI / 2 - a, rand(1.5, 2.6)); }   // spatter on the floor round the rim
+        }
       }
       if (c.shred <= 0) { // gone: the paste heads off down the pipe
-        shredValue(c); emitPaste(c.col, c.gold); SHRED.kick = Math.max(SHRED.kick, 0.5);
-        for (let q = 0; q < 14; q++) drop(PIT.x + rand(-1, 1), 0.05, PIT.z + rand(-0.6, 0.6), rand(-3.5, 3.5), rand(5, 12), rand(-3.5, 3.5), col, 1.5, rand(0.05, 0.1), 15, 1);
+        shredValue(c); emitPaste(c.col, c.gold); SHRED.kick = Math.max(SHRED.kick, 0.5); SFX.splat();
+        for (let q = 0; q < 22; q++) drop(PIT.x + rand(-1, 1), 0.05, PIT.z + rand(-0.4, 0.4), rand(-3.5, 3.5), rand(5, 11), rand(-3.5, 3.5), col, 1.6, rand(0.05, 0.1), 15, 1);
+        for (let q = 0; q < 3; q++) { const a = rand(6.28), rr = PIT.r + rand(0.5, 2.2); splat(PIT.x + Math.cos(a) * rr, 0, PIT.z + Math.sin(a) * rr, rand(0.7, 1.4), BLOOD(), false, Math.PI / 2 - a, rand(1.5, 2.8)); }
         freeCorpse(c); corpses.splice(i, 1);
       }
       continue;
@@ -2552,6 +2599,9 @@ function updatePlayer(dt) {
     P.bladeBlood = Math.max(0, (P.bladeBlood || 0) - dt * 0.035); if (hands.bloodMat) hands.bloodMat.opacity = P.bladeBlood;
     if (P.bladeBlood > 0.15 && Math.random() < dt * 6 && hands.blade) { v1.set(0.03, rand(0.2, 0.9), 0); hands.blade.localToWorld(v1); drop(v1.x, v1.y, v1.z, rand(-0.3, 0.3), -0.5, rand(-0.3, 0.3), BLOOD(), 1.2, 0.035, 15, 1); }   // it drips
     slashFx.visible = slashFx.material.opacity > 0.02; slashFx.material.opacity = Math.max(0, slashFx.material.opacity - dt * 4.5);
+  } else if (W.id === 'fork') { // a straight stab: the fork levels out and drives forward, then pulls back (it sticks for a moment when it lands)
+    P.stuck = Math.max(0, (P.stuck || 0) - dt); const th = P.stuck > 0 ? 1.15 : Math.pow(k, 0.6);
+    vm.position.set(0.3 - th * 0.2 + sw2, -0.33 + sw + th * 0.1, -0.5 - th * 0.42 + (P.stuck > 0 ? rand(-0.006, 0.006) : 0)); vm.rotation.set(-th * 0.78, th * 0.1, 0);
   } else if (melee) {
     vm.position.set(0.3 + sw2, -0.33 + sw - k * 0.05, -0.5 - k * 0.2); vm.rotation.set(-k * 0.9, k * 0.25, 0);
   } else if (hands.bottle) { // bottle guns: the empty pops off the front and a fresh one gets pushed on
@@ -2658,7 +2708,7 @@ function updateFire(dt) {
   if (W.kind === 'melee') {
     const hits = coneDogs(W.range, W.arc).slice(0, W.multi);
     if (W.slice) { P.slashT = 0.3; P.slashDir = P.side; slashFx.material.opacity = 0.95; slashFx.scale.x = P.side; slashFx.rotation.z = rand(-0.3, 0.3) + P.side * 0.12; SFX.slash(); slicing = true; }
-    if (hits.length) { if (W.slice) { SFX.cut(); for (const h of hits) slashHit(h.d, dmg); } else { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } } }
+    if (hits.length) { if (W.slice) { SFX.cut(); for (const h of hits) slashHit(h.d, dmg); } else if (W.id === 'fork') for (const h of hits) forkHit(h.d, dmg); else { SFX.punch(); for (const h of hits) { puff(h.d.x, h.d.y + h.d.h * 0.6, h.d.z, 0xffffff, 3, 2, 0.25, 0.08); damageDog(h.d, dmg); } } }
     else if (W.slice) { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { if (!c.half && !c.gold && !c.silver && c.shred === undefined && (c.cuts = (c.cuts || 0) + 1) >= cutsNeeded()) sliceCorpse(c); else { SFX.cut(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } } }
     else { const c = corpses.find(q => { const tx = q.x - P.x, ty = q.y - P.y - 1.4, tz = q.z - P.z, dd = Math.hypot(tx, ty, tz); return dd < W.range + 0.6 && (tx * fwd.x + ty * fwd.y + tz * fwd.z) / dd > 0.5; }); if (c) { SFX.punch(); hitCorpse(c, c.x, c.y, c.z, fwd.x, fwd.z); } else SFX.swing(); }
     slicing = false;
@@ -3516,7 +3566,7 @@ function updateTut(dt) {
   else if (t.step === 3) { const c = corpses.find(q => q.rest) || corpses[0]; if (c) ax = [c.x, c.y + 1.8, c.z]; if (hasDog) next(); else if (nothingLeft && t.t > 2) next(6); }
   else if (t.step === 4) { ax = [INTAKE.x, INTAKE.y + 2.4, INTAKE.z - 0.6]; if (!hasDog && cans.length + SHRED.queue.length > 0) next(); else if (nothingLeft && t.t > 2) next(6); }
   else if (t.step === 5) { if (G.inBreak) next(); }
-  else if (t.step === 6) { ax = hasCan ? [HOLE.x, 6.3, HZ - 1.3] : hasDog || corpses.length ? [INTAKE.x, INTAKE.y + 2.4, INTAKE.z - 0.6] : [-0.6, 3.4, 17.6]; if (G.sold > t.s0) next(); }
+  else if (t.step === 6) { ax = hasCan ? [HOLE.x, 5.2, HOLE.z - 3.6] : hasDog || corpses.length ? [INTAKE.x, INTAKE.y + 2.4, INTAKE.z - 0.6] : [-0.6, 3.4, 17.6]; if (G.sold > t.s0) next(); }
   else if (t.step === 7) { if (G.treeOpen || !G.inBreak) next(); }
   else if (!G.treeOpen && t.t > 10) { G.tut = null; tutArrow.visible = false; return; }
   if (t.shown !== t.step) { t.shown = t.step; $('tutStep').textContent = 'TUTORIAL ' + (t.step + 1) + ' / ' + TUT.length + (isTouch ? '' : '  ·  T to skip'); $('tutTitle').textContent = TUT[t.step][0]; $('tutTxt').textContent = TUT[t.step][1](); }
@@ -3845,9 +3895,11 @@ function animateWorld(now, dt) {
   for (const s of anim.spin) s.m.rotation[s.ax || 'y'] = t * s.spd;
   if (U.belt) BELT.tex.offset.y += dt * BELT.spd[clamp(U.belt, 0, 6)] / 1.4;
   { const hot = Math.min(1, SHRED.hot * 1.5), busy = SHRED.hot > 0 || paste.length > 0; SHRED.kick = Math.max(0, SHRED.kick - dt * 3);   // the grinder, the pump and the canner
+    SHRED.blood = Math.max(0, SHRED.blood - dt * 0.012); { const b = SHRED.blood; anim.pitBlood.visible = b > 0.02; anim.pitBlood.position.y = -1.86 + b * 0.75; anim.pitBlood.scale.setScalar(1 + b * 0.06); anim.rollMat.color.setRGB(1, 1 - b * 0.8, 1 - b * 0.82); anim.rollMat.roughness = 0.16 - b * 0.08; }   // blood pools in the pit and coats the teeth, then slowly drains
     anim.pitGlow.material.color.setRGB(0.22 + hot * 1.9, 0.02 + hot * 0.25, 0.02); anim.piston.position.y = 1.5 + (busy ? Math.abs(Math.sin(t * 15)) * 0.28 : 0); anim.needle.rotation.z = busy ? -1.1 + Math.sin(t * 9) * 0.25 : 1.1;
     anim.canLight.material.color.setRGB(0.17 + SHRED.kick * 2, 1 + SHRED.kick, 0.53 + SHRED.kick * 2); updatePaste(dt);
     if (busy && Math.random() < dt * 9) drop(PIT.x + rand(-1.6, 1.6), -0.3, PIT.z + rand(-0.8, 0.8), 0, rand(0.6, 1.6), 0, 0x5a1014, 1.1, rand(0.05, 0.1), -0.6, 0); }   // a red mist hanging over the pit
+  for (const p of anim.puffs || []) { p.m.position.x = p.x + Math.sin(t * 0.13 + p.ph) * 1.6; p.m.position.y = p.y + Math.sin(t * 0.21 + p.ph * 2) * 0.3; }
   for (const f of anim.fans) f.rotation.z = t * 3; anim.mist.forEach((m, i) => { m.offset.x = t * 0.012 * (i ? -1 : 1); m.offset.y = t * 0.006; });
   dust.position.y = Math.sin(t * 0.13) * 0.6; dust.rotation.y = Math.sin(t * 0.021) * 0.06; matFinal.uniforms.time.value = t % 17;
   for (const s of anim.bob) s.m.position.y = s.y + Math.sin(t * 0.8 + s.ph) * 0.12;
@@ -3911,14 +3963,15 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('tut')) { G.wave = 1; startTutorial(); G.tut.step = +params.get('tut') || 0; updateTut(0); }
   for (let i = 0, n = (+params.get('sim') || 0) * 60; i < n; i++) {
+    if (params.has('shredtest') && i % 50 === 0 && i < 60 * +params.get('shredtest')) spawnCorpse(PIT.x + rand(-0.8, 0.8), 2.5, PIT.z, 0, 0, 0, 1, 0xc9543e, 5, false, false);
     if (params.has('bot') && !G.cine) { // fight, suck up the bodies, feed the shredder, then sell once the shield drops
       keys.KeyV = keys.KeyC = keys.KeyW = false;
       if (G.keyPhase === 1 || G.keyPhase === 2) { const tx = G.keyPhase === 1 ? keyObj.position.x : 0, tz = G.keyPhase === 1 ? keyObj.position.z : -HZ + 2; P.yaw = Math.atan2(-(tx - P.x), -(tz - P.z)); keys.KeyW = true; update(1 / 60); continue; }
       if (!G.inBreak && dogs.length + G.spawnQ.length) { P.sucker = false; keys.KeyV = true; const d = dogs.find(q => q.state === 'walk'); if (d) { P.yaw = Math.atan2(-(d.x - P.x), -(d.z - P.z)); P.pitch = Math.atan2(d.y + d.h * 0.55 - P.y - 1.7, Math.hypot(d.x - P.x, d.z - P.z)); keys.KeyW = Math.hypot(d.x - P.x, d.z - P.z) > 2; } }
       else if (corpses.some(c => c.rest) && P.carry.length < VAC_CAP[U.vac]) { const c = corpses.find(q => q.rest); P.sucker = true; keys.KeyV = true; P.yaw = Math.atan2(-(c.x - P.x), -(c.z - P.z)); keys.KeyW = Math.hypot(c.x - P.x, c.z - P.z) > 2; }
       else if (P.carry.some(c => !c.k)) { P.sucker = true; const dx = SHRED.x - P.x, dz = SHRED.z - 3 - P.z; P.yaw = Math.atan2(-(SHRED.x - P.x), -(SHRED.z - P.z)); P.pitch = -0.2; if (Math.hypot(dx, dz) > 4) keys.KeyW = true; else keys.KeyC = true; }
-      else if (G.inBreak && cans.length && !P.carry.length) { if (P.z < 18) { P.x = 6; P.z = 19; } P.sucker = true; keys.KeyV = true; }
-      else if (P.carry.length) { P.sucker = true; P.x = 5; P.z = 19; P.yaw = Math.atan2(-(HOLE.x - P.x), -(HOLE.z - P.z)); P.pitch = 0.2; keys.KeyC = true; }
+      else if (G.inBreak && cans.length && !P.carry.length) { const c = cans[0]; if (P.z < 16.5) { P.x = 5; P.z = 17.5; } P.sucker = true; keys.KeyV = true; P.yaw = Math.atan2(-(c.x - P.x), -(c.z - P.z)); P.pitch = -0.3; keys.KeyW = Math.hypot(c.x - P.x, c.z - P.z) > 2.5; }
+      else if (P.carry.length) { P.sucker = true; P.x = 4; P.z = 18; P.yaw = Math.atan2(-(HOLE.x - P.x), -(HOLE.z - P.z)); P.pitch = 0.2; keys.KeyC = true; }
     }
     update(1 / 60); if (params.has('reload') && i === 0) startReload();
   }
