@@ -90,6 +90,8 @@ const SFX = {
   dash() { noise(0.18, 0.2, 2600); tone('sine', 500, 900, 0.12, 0.06); },
   click() { tone('square', 520, 780, 0.05, 0.06); },
   step() { noise(0.07, 0.18, 300); },
+  slide() { if (!A.ctx) return; const t = A.ctx.currentTime, s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain(); s.buffer = A.noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4); s.connect(f); f.connect(g); g.connect(A.master); s.start(t); s.stop(t + 1.5); },
+  rustle() { noise(0.12, 0.16, 5200); noise(0.2, 0.1, 3000, 0.1); noise(0.1, 0.12, 6000, 0.28); },
   quake() { noise(1.5, 0.4, 140); tone('sawtooth', 46, 36, 1.4, 0.22); },
   alarm() { for (let i = 0; i < 4; i++) { tone('square', 880, 880, 0.18, 0.08, i * 0.4); tone('square', 660, 660, 0.18, 0.08, i * 0.4 + 0.2); } },
   pop() { tone('sine', 260, 900, 0.07, 0.3); noise(0.06, 0.3, 1800); },
@@ -936,6 +938,7 @@ const dust = (() => { const n = isTouch ? 250 : 600, p = new Float32Array(n * 3)
 const SURF_MAIN = SURF, PILLARS_MAIN = PILLARS, SURF_BOSS = [], PILLARS_BOSS = [[-16, -12, 1.3], [16, -12, 1.3], [-16, 9, 1.3], [16, 9, 1.3], [-31, -2, 1.3], [31, -2, 1.3]];
 const neonMat = (w, h, draw, k = 1.7) => new T.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, color: new T.Color(k, k, k), fog: false });
 const glowTxt = (g, s, x, y, font, col, blur = 18) => { g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = blur; g.fillStyle = col; const mw = g.canvas.width * 0.94; g.fillText(s, x, y, mw); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = 0.75; g.fillText(s, x, y, mw); g.globalAlpha = 1; };
+const squigglePath = () => { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new T.Vector3(Math.sin(i * 1.6) * 0.09, i * 0.055, 0)); return new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, 0.028, 8); };
 /* ---------- the red room behind the exit, where the Big Bun waits ---------- */
 const bossRoom = new T.Group(), room = {}; bossRoom.visible = false; scene.add(bossRoom);
 (function buildBossRoom() {
@@ -962,18 +965,45 @@ const bossRoom = new T.Group(), room = {}; bossRoom.visible = false; scene.add(b
   }
   box(6.4, 7.4, 0.3, darkM, 0, 3.7, HZ - 0.2, R); box(5.4, 6.6, 0.1, glow(0x1a0000, 1), 0, 3.3, HZ - 0.38, R);                      // the way you came in
   box(8.2, 8.8, 0.4, darkM, 0, 4.4, -HZ + 0.2, R); box(6.4, 7.4, 0.05, glow(0xfff4e0, 1.25), 0, 3.7, -HZ + 0.44, R);                  // the way out, daylight behind it
-  room.exL = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), -1.6, 3.7, -HZ + 0.6, R); room.exR = box(3.2, 7.4, 0.25, std(0x2a1010, 0.25, 0.9), 1.6, 3.7, -HZ + 0.6, R);
+  const gold = new T.MeshStandardMaterial({ color: 0xffc64a, roughness: 0.22, metalness: 1, envMapIntensity: 2.2 }), gold2 = new T.MeshStandardMaterial({ color: 0xc8922a, roughness: 0.35, metalness: 1, envMapIntensity: 1.8 });
+  room.gold = gold;
+  room.exL = box(3.2, 7.4, 0.3, gold, -1.6, 3.7, -HZ + 0.6, R); room.exR = box(3.2, 7.4, 0.3, gold, 1.6, 3.7, -HZ + 0.6, R);
+  for (const [dr, sx] of [[room.exL, 1], [room.exR, -1]]) { // (children use fractions of the door's size)
+    for (const y of [0.3, -0.3]) box(0.78, 0.3, 0.4, gold2, -sx * 0.04, y, 0.45, dr); for (const y of [-0.46, -0.15, 0.15, 0.46]) for (const x of [-0.42, 0.42]) mesh(GEO.ball, gold, x, y, 0.7, 0.03, 0.013, 0.5, dr);
+    box(0.03, 1, 0.5, gold2, sx * 0.485, 0, 0.3, dr);
+  }
+  box(0.5, 8.4, 0.6, gold2, -3.5, 4.2, -HZ + 0.5, R); box(0.5, 8.4, 0.6, gold2, 3.5, 4.2, -HZ + 0.5, R); box(7.5, 0.6, 0.6, gold2, 0, 8.1, -HZ + 0.5, R);
+  room.wheel = new T.Group(); room.wheel.position.set(0, 2.6, -HZ + 1.0); R.add(room.wheel);                                   // the huge vault wheel
+  { const W = room.wheel, rim = new T.Mesh(new T.TorusGeometry(1.35, 0.11, 14, 56), gold); rim.castShadow = true; W.add(rim); W.add(new T.Mesh(new T.TorusGeometry(1.1, 0.04, 8, 48), gold2));
+    for (let i = 0; i < 6; i++) { const sp = mesh(GEO.cylLo, gold, 0, 0, 0, 0.07, 2.7, 0.07, W); sp.rotation.z = i * Math.PI / 6 * 2 / 2; sp.rotation.z = i * Math.PI / 6; }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, kn = mesh(GEO.ball, gold2, Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0.02, 0.16, 0.16, 0.16, W); kn.castShadow = true; }   // grips around the rim
+    const hub = mesh(GEO.cyl, gold2, 0, 0, 0.05, 0.36, 0.3, 0.36, W); hub.rotation.x = Math.PI / 2; const cap = mesh(GEO.cyl, gold, 0, 0, 0.22, 0.22, 0.08, 0.22, W); cap.rotation.x = Math.PI / 2;
+    const ax = mesh(GEO.cyl, gold2, 0, 0, -0.2, 0.16, 0.5, 0.16, W); ax.rotation.x = Math.PI / 2; }
+  // a hot dog arrow that points at the door once you have the key
+  room.arrow = new T.Group(); room.arrow.position.set(0, 10.6, -HZ + 2.2); room.arrow.visible = false; R.add(room.arrow);
+  { const A = room.arrow, sm = glossy(0xc9543a, { emissive: new T.Color(0x3a0c06) }), bn = std(0xd9a55a, 0.5, 0);
+    const shaft = mesh(GEO.cap, sm, 0, 0.9, 0, 1.3, 1.5, 1.3, A), bun = mesh(GEO.cap, bn, 0, 0.9, -0.22, 1.5, 1.45, 0.9, A);
+    for (const s of [-1, 1]) { const hd = mesh(GEO.cap, sm, s * 0.52, -0.52, 0, 1.2, 0.95, 1.2, A); hd.rotation.z = s * 0.82; }
+    const sq = new T.Mesh(squigglePath(), glossy(0xffc21a, { emissive: new T.Color(0x4a3000) })); sq.position.set(0, 0.25, 0.38); sq.scale.set(3.2, 2.0, 1); A.add(sq); }
+
   room.hole = mesh(GEO.body, glow(0xffc21a, 3), 0, 3.4, -HZ + 0.76, 0.55, 0.55, 0.2, R); room.hole.rotation.z = Math.PI / 2;
   const sg = new T.Mesh(new T.PlaneGeometry(5, 1.2), neonMat(512, 120, (g, w, h) => { glowTxt(g, 'EXIT', w / 2, h / 2 + 2, '900 96px Arial Black, Arial', '#ffd23c', 14); }, 2)); sg.position.set(0, 9.6, -HZ + 0.5); R.add(sg);
   room.beam = mesh(new T.CylinderGeometry(2.4, 2.4, 9, 40, 1, true), holoMat(0xffc21a, 0, 1.6), 0, 4.5, -HZ + 3, 1, 1, 1, R); room.beam.visible = false;
 })();
-// the hot dog key the Big Bun drops
+// the hot dog key the Big Bun drops: a polished gold frankfurter in a bun, cut as a key
 const keyObj = new T.Group(); keyObj.visible = false; scene.add(keyObj);
-{ const gold = glossy(0xffc21a, { emissive: new T.Color(0x7a5200) });
-  const sh = mesh(GEO.body, gold, 0, 0, 0, 0.5, 0.62, 0.5, keyObj); sh.rotation.z = Math.PI / 2;
-  const rg = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), gold); rg.position.x = -0.62; keyObj.add(rg);
-  for (const x of [0.2, 0.36]) box(0.08, 0.2, 0.08, gold, x, -0.22, 0, keyObj);
-  mesh(new T.CylinderGeometry(0.9, 0.9, 7, 32, 1, true), holoMat(0xffc21a, 0, 1.8), 0, 2.6, 0, 1, 1, 1, keyObj); }
+{ const gold = new T.MeshStandardMaterial({ color: 0xffcc55, roughness: 0.16, metalness: 1, envMapIntensity: 2.6, emissive: new T.Color(0x3a2600) }), rose = new T.MeshStandardMaterial({ color: 0xe8a25a, roughness: 0.22, metalness: 1, envMapIntensity: 2.2, emissive: new T.Color(0x2a1200) });
+  const bunM = new T.MeshStandardMaterial({ color: 0xd9973a, roughness: 0.34, metalness: 0.9, envMapIntensity: 1.8 }), K = new T.Group(); K.rotation.z = Math.PI / 2; keyObj.add(K); keyObj.userData.K = K;
+  const dog = new T.Mesh(GEO.body, rose); dog.scale.set(0.42, 0.92, 0.42); dog.castShadow = true; K.add(dog);                                                   // the sausage is the shaft (nubs and all)
+  for (const s of [-1, 1]) { const b = new T.Mesh(GEO.cap, bunM); b.scale.set(0.34, 0.5, 0.5); b.position.set(s * 0.1, 0.34, -0.03); b.castShadow = true; K.add(b); }   // a bun wrapped round the handle end
+  for (let i = 0; i < 16; i++) mesh(GEO.ball, gold, rand(-0.2, 0.2), 0.34 + rand(-0.3, 0.3), 0.14 + rand(0.02), 0.012, 0.018, 0.008, K);                        // sesame seeds
+  const sq = new T.Mesh(squigglePath(), gold); sq.position.set(0, -0.6, 0.125); sq.scale.set(1, 1.25, 1); K.add(sq);                                              // mustard, in solid gold
+  const bow = new T.Mesh(new T.TorusGeometry(0.2, 0.05, 14, 40), gold); bow.position.y = 0.92; bow.castShadow = true; K.add(bow);                               // the ring you hold it by
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, lk = new T.Mesh(GEO.cap, rose); lk.scale.set(0.1, 0.085, 0.1); lk.position.set(Math.cos(a) * 0.2, 0.92 + Math.sin(a) * 0.2, 0); lk.rotation.z = a; K.add(lk); }   // little sausage links round the ring
+  for (const [y, len] of [[-0.42, 0.2], [-0.54, 0.13], [-0.64, 0.24]]) { const t = new T.Mesh(GEO.cap, gold); t.scale.set(0.12, len / 1.5 + 0.05, 0.12); t.rotation.z = Math.PI / 2; t.position.set(0.12 + len / 2, y, 0); t.castShadow = true; K.add(t); }   // the teeth are tiny franks
+  const collar = new T.Mesh(new T.TorusGeometry(0.135, 0.02, 10, 30), gold); collar.rotation.x = Math.PI / 2; collar.position.y = 0.05; K.add(collar);
+  const halo = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), new T.MeshBasicMaterial({ map: blobLight, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, color: 0xffd98a, fog: false })); keyObj.add(halo); keyObj.userData.halo = halo;
+  mesh(new T.CylinderGeometry(1.3, 1.3, 7, 32, 1, true), holoMat(0xffc21a, 0, 0.55), 0, 2.6, 0, 1, 1, 1, keyObj); }
 // you, in the cutscenes: a person in a glossy hazmat suit matching the first-person arms (dark navy suit, blue gloves, glowing cyan cuffs)
 const hero = new T.Group(), heroLimbs = []; hero.visible = false; scene.add(hero);
 { const folds = canvasTex(256, 256, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { const x = rand(256), y = rand(256), rx = rand(20, 70), ry = rand(3, 9), gr = g.createRadialGradient(x, y, 1, x, y, rx); gr.addColorStop(0, Math.random() < 0.5 ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(128,128,128,0)'); g.save(); g.translate(x, y); g.rotate(rand(-0.5, 0.5)); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - rx, y - rx, rx * 2, rx * 2); g.restore(); } });
@@ -1042,7 +1072,7 @@ let paper = null;
 function setLevel(lv) {
   G.level = lv; mainWorld.visible = lv === 'main'; bossRoom.visible = lv === 'boss';
   SURF = lv === 'main' ? SURF_MAIN : SURF_BOSS; PILLARS = lv === 'main' ? PILLARS_MAIN : PILLARS_BOSS;
-  anim.doorL.position.x = -1.1; anim.doorR.position.x = 1.1; room.exL.position.x = -1.6; room.exR.position.x = 1.6; room.hole.visible = true; room.beam.visible = false;
+  anim.doorL.position.x = -1.1; anim.doorR.position.x = 1.1; room.exL.position.x = -1.6; room.exR.position.x = 1.6; room.wheel.position.x = 0; room.wheel.rotation.z = 0; room.arrow.visible = false; room.hole.visible = true; room.beam.visible = false;
   if (lv === 'main') applyStage(); else { scene.fog.density = 0.006; scene.fog.color.setRGB(0.06, 0.008, 0.008); }
 }
 function applyStage() {
@@ -1466,7 +1496,7 @@ function styleBrain(d, dt, wm) {
     const close = dist < d.r + 3.5;                                                    // jabs with both toothpicks up close
     u.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.x = 0.5 + (close ? Math.max(0, Math.sin(d.t * 13 + i * Math.PI)) * 1.0 : Math.sin(d.t * 2 + i) * 0.15); a.rotation.z = -s * (close ? 0.6 : 1.15); });
     d.t5 = (d.t5 ?? 3) - dt;
-    if (d.t5 <= 0 && dist > 6) { d.t5 = 2.2; v1.set(d.x, d.y + d.h * 0.6, d.z); for (const o of [-0.14, 0, 0.14]) shoot(v1, 0xe8cf9a, 9 * wm, 23, o, 0.55); SFX.throw_(); }   // and flings them from range
+    if (d.t5 <= 0 && dist > 6) { d.t5 = 1.3; v1.set(d.x, d.y + d.h * 0.6, d.z); for (const o of [-0.28, -0.14, 0, 0.14, 0.28]) shoot(v1, 0xe8cf9a, 24 * wm, 25, o, 0.55); SFX.throw_(); }   // and flings them from range
     return;
   }
   const A = u.arms[0], Q = THROWQ; d.tt = (d.tt ?? 2.5) - dt;
@@ -1480,10 +1510,10 @@ function styleBrain(d, dt, wm) {
     }
   }
   else if (d.tp === 2) { cheese(d, 1 - d.tt / 0.55); if (d.tt <= 0) { cheese(d, -1); u.chunk.getWorldPosition(v1); for (let k = 0; k < 6; k++) drop(v1.x, v1.y, v1.z, rand(-2, 2), rand(0, 3), rand(-2, 2), 0xffc21a, 1, 0.05, 15, 0.5); } A.quaternion.slerp(Q.pull, Math.min(1, dt * 8)); if (Math.random() < 0.5) { u.chunk.getWorldPosition(v1); drop(v1.x, v1.y, v1.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), BLOOD(), 1, 0.05, 15, 0.7); } if (d.tt <= 0) { d.tp = 3; d.tt = 0.35; } }
-  else if (d.tp === 3) { A.quaternion.slerp(Q.wind, Math.min(1, dt * 12)); if (d.tt <= 0) { d.tp = 4; d.tt = 0.3; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 150, 21, 0, 0.6); SFX.throw_(); SFX.swing(); } }   // 100 damage if it lands
-  else { A.quaternion.slerp(Q.toss, Math.min(1, dt * 18)); if (d.tt <= 0) { d.tp = 0; d.tt = rand(2.4, 3.4); } }
+  else if (d.tp === 3) { A.quaternion.slerp(Q.wind, Math.min(1, dt * 12)); if (d.tt <= 0) { d.tp = 4; d.tt = 0.3; u.chunk.visible = false; u.chunk.getWorldPosition(v1); shoot(v1, 0xf0a090, 230, 23, 0, 0.6); SFX.throw_(); SFX.swing(); } }   // 100 damage if it lands
+  else { A.quaternion.slerp(Q.toss, Math.min(1, dt * 18)); if (d.tt <= 0) { d.tp = 0; d.tt = rand(1.3, 2.1); } }
   u.arms[1].rotation.x = -0.4 + Math.sin(d.t * 3) * 0.25;
-  d.t1 -= dt; if (d.t1 <= 0) { d.t1 = 0.9; d.side = -(d.side || 1); v1.set(d.x, d.y + d.h * 0.78, d.z); shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 11 * wm, 16, rand(-0.08, 0.08), 0.34); }   // plus ketchup and mustard
+  d.t1 -= dt; if (d.t1 <= 0) { d.t1 = 0.9; d.side = -(d.side || 1); v1.set(d.x, d.y + d.h * 0.78, d.z); shoot(v1, d.side < 0 ? 0xff2a1a : 0xffc21a, 20 * wm, 17, rand(-0.08, 0.08), 0.34); }   // plus ketchup and mustard
 }
 function makeDogMesh(def, kind, tier) {
   const g = new T.Group(), lift = def.lift || 0;
@@ -1926,7 +1956,7 @@ function bossBrain(d, dt) {
       d.t2 = fin ? 2.6 : Math.max(1.2, 2.6 - d.tier * 0.3);
       v1.set(d.x, d.y + d.h * 0.7, d.z);
       const n = fin || d.tier >= 3 ? 3 : 1;
-      for (let k = 0; k < n; k++) shoot(v1, 0x39d353, (fin ? 17 : 10) * wm, 12, (k - (n - 1) / 2) * 0.22, 0.45);
+      for (let k = 0; k < n; k++) shoot(v1, 0x39d353, (fin ? 17 : d.def.style ? 24 : 10) * wm, d.def.style ? 15 : 12, (k - (n - 1) / 2) * 0.22, 0.45);
       SFX.throw_();
     }
   }
@@ -2506,7 +2536,7 @@ const hatch = new T.Group(); scene.add(hatch); hatch.visible = false;
   hatch.add(d, r, p); }
 function riseBoss(d, dt) {
   d.rise += dt; const t = clamp(d.rise / d.riseDur, 0, 1), e = t * t * (3 - 2 * t);
-  d.y = lerp(-d.h - 0.6, 0, e); if (!d.out) d.g.rotation.set(0, Math.atan2(P.x - d.x, P.z - d.z), Math.sin(d.rise * 34) * 0.025); d.g.scale.setScalar(d.sc);
+  d.y = lerp(-d.h - 0.6, 0, e); if (!d.out) d.g.rotation.set(0, G.cine ? Math.atan2(camera.position.x - d.x, camera.position.z - d.z) : Math.atan2(P.x - d.x, P.z - d.z), Math.sin(d.rise * 34) * 0.025); d.g.scale.setScalar(d.sc);
   hatch.visible = true; hatch.position.set(d.x, 0, d.z); const hs = d.r * 2.5 * clamp(d.rise * 2.5, 0, 1); hatch.scale.set(hs, 1, hs);
   if (Math.random() < 0.8) { const a = rand(6.28), r = d.r * 2.4; spark(d.x + Math.cos(a) * r, 0.1, d.z + Math.sin(a) * r, rand(-1, 1), rand(4, 11), rand(-1, 1), Math.random() < 0.5 ? 0xff2d2d : 0xff8a1f, 0.7, 0.1, 12); }
   if (t >= 1 && !d.out) { d.out = true; SFX.roar(); SFX.boom(); puff(d.x, 0.4, d.z, 0xff3b2d, 40, 9, 0.7, 0.25); }
@@ -2514,6 +2544,19 @@ function riseBoss(d, dt) {
     if (d.def.style === 'thrower' && G.cine && G.cine.d === d) introRip(d, d.rise - d.riseDur, dt);
     else { const k = Math.abs(Math.sin((d.rise - d.riseDur) * 9)) * 0.08; d.g.scale.set(d.sc * (1 + k), d.sc * (1 - k * 0.6), d.sc * (1 + k)); }
     if (!G.cine || G.cine.d !== d) { d.state = 'walk'; d.hop = 0; hatch.visible = false; if (d.def.style === 'thrower') { cheese(d, -1); d.g.userData.chunk.visible = false; d.g.rotation.x = d.g.rotation.z = 0; d.tp = 0; d.tt = 1.5; } }
+  }
+}
+function clearView(ax, ay, az, bx, by, bz) { // can the camera at a see the point b, or is cover, the shredder or a pillar in the way?
+  const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz) || 1;
+  if (coverT(ax, ay, az, dx / len, dy / len, dz / len, len) < len - 0.6) return false;
+  for (const [px, pz, pr] of PILLARS) { const t = clamp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(ax + dx * t - px, az + dz * t - pz) < pr + 0.5) return false; }
+  if (G.level === 'main' && az > 9.8 && Math.abs(ax) < 6 && ay < 6) return false;   // never from behind the shredder
+  return true;
+}
+function findCam(tx, ty, tz, dist, h, a0, out) { // sweep around the subject until the view is clear
+  for (let k = 0; k < 16; k++) {
+    const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4, x = clamp(tx + Math.sin(a) * dist, -HX + 2, HX - 2), z = clamp(tz + Math.cos(a) * dist, -HZ + 2, HZ - 2);
+    if (k === 15 || clearView(x, h, z, tx, ty, tz)) { out.x = x; out.z = z; out.a = a; return out; }
   }
 }
 function startCine(d) {
@@ -2524,9 +2567,12 @@ function startCine(d) {
 function updateCine(dt) {
   if (G.cine.kind) { CINES[G.cine.kind](G.cine, dt); return; }
   const c = G.cine, d = c.d; c.t += dt;
-  const rising = c.t < d.riseDur, a = Math.atan2(P.x - d.x, P.z - d.z) + 0.55 - c.t * 0.13, dist = 4 + d.h * (rising ? 1.45 : 1.45 + (c.t - d.riseDur) * 0.25), sh = rising ? 0.06 : 0;
-  camera.position.set(clamp(d.x + Math.sin(a) * dist, -HX + 1, HX - 1) + rand(-sh, sh), 1.3 + c.t * 0.4 + rand(-sh, sh), clamp(d.z + Math.cos(a) * dist, -HZ + 1, HZ - 1));
-  camera.lookAt(d.x, Math.max(1.4, d.y + d.off + d.h * 0.62), d.z);
+  const rising = c.t < d.riseDur, rip = !rising && d.def.style === 'thrower', sh = rising ? 0.06 : 0, ty = Math.max(1.4, d.y + d.off + d.h * (rip ? 0.45 : 0.62));
+  const dist = rip ? 3.2 + d.h * 1.0 : 4 + d.h * Math.min(1.8, 1.45 + Math.max(0, c.t - d.riseDur) * 0.12), h = 1.3 + Math.min(c.t, 6) * 0.35;
+  if (!c.cam) c.cam = findCam(d.x, d.h * 0.6, d.z, 4 + d.h * 1.8, 2.5, 0.45, {});                     // pick a clear side once, in front of the boss
+  const a = c.cam.a - c.t * 0.07; c.cx = lerp(c.cx ?? d.x + Math.sin(a) * dist, d.x + Math.sin(a) * dist, dt * 3); c.cz = lerp(c.cz ?? d.z + Math.cos(a) * dist, d.z + Math.cos(a) * dist, dt * 3);
+  camera.position.set(clamp(c.cx, -HX + 1, HX - 1) + rand(-sh, sh), h + rand(-sh, sh), clamp(c.cz, -HZ + 1, G.level === 'main' ? 9.6 : HZ - 1));
+  camera.lookAt(d.x, ty, d.z);
   vm.visible = false; suckVM.visible = false;
   if (c.t >= c.dur || !dogs.includes(d)) { G.cine = null; document.body.classList.remove('cine'); G.countdown = 0.4; }
 }
@@ -2555,7 +2601,7 @@ function spawnNext() {
     const tier = Math.floor(G.wave / BOSS_EVERY);
     const style = G.wave === 20 ? 'meaner' : G.wave === 25 ? 'thrower' : undefined;
     spawnDog(null, { kind: 'mini', tier, name: G.wave === 20 ? 'WEINER THE MEANER' : G.wave === 25 ? 'THE FOREMAN' : BOSSN[Math.min(tier, BOSSN.length) - 1],
-      def: { style, color: style === 'meaner' ? 0x121216 : style ? 0xf2c21a : 0x7a2616, hp: 160 * Math.sqrt(tier), speed: 3.6, dmg: (16 + 3 * tier) * (style === 'thrower' ? 1.8 : 1), val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
+      def: { style, color: style === 'meaner' ? 0x121216 : style ? 0xf2c21a : 0x7a2616, hp: 160 * Math.sqrt(tier) * (style ? 3.2 : 1), speed: style ? 4.3 : 3.6, dmg: (16 + 3 * tier) * (style ? 2.8 : 1), val: 2, scale: Math.min(4.6, 3 + 0.3 * tier) } });
   } else if (t === 'FINAL') {
     spawnDog(null, { kind: 'final', tier: 3, name: 'THE BIG BUN', def: { color: 0xc03a22, hp: 500, speed: 2.3, dmg: 38, val: 4, scale: 5.5 } });
   } else spawnDog(t);
@@ -2588,8 +2634,8 @@ function restartWave() {
 function endWave() {
   G.inBreak = true; P.hp = maxHp(); setSong(calmSong()); SFX.power();
   if (G.isFinal) { // he drops the key to the way out
-    G.isFinal = false; G.keyPhase = 1; const k = G.keyPos || { x: 0, z: -8 }; keyObj.position.set(k.x, 1.3, k.z); keyObj.visible = true;
-    showMsg('THE BIG BUN IS TOAST. GRAB THE HOT DOG KEY', 4.5); SFX.win(); refreshBreak(); return;
+    G.isFinal = false; const k = G.keyPos || { x: 0, z: -8 }; keyObj.position.set(clamp(k.x, -HX + 6, HX - 6), -1.6, clamp(k.z, -HZ + 8, HZ - 8)); keyObj.visible = true;
+    G.cine = { kind: 'key', t: 0 }; document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; P.sucker = false; syncSucker(); setSong(null); heavenOn(); SFX.win(); refreshBreak(); return;
   }
   const boss = G.bossWave, st0 = envStage; G.wave++; save(); SFX.buy(); refreshBreak(); applyStage();
   const worn = envStage > st0; if (worn) { G.flicker = 3.5; SFX.zap(); SFX.power(); }   // every 5 waves the lights flicker and the place gets worse
@@ -2809,32 +2855,56 @@ const CINES = {
       if (rt > d.riseDur + 2.6 || !dogs.includes(d)) { endCineNow(); Object.assign(P, { x: 0, z: 4.5, yaw: 0, pitch: 0.2 }); G.countdown = 0; }
     }
   },
+  key(c, dt) { // the hot dog key rises out of the floor in a fountain of ketchup and mustard
+    c.t += dt; const t = c.t, kx = keyObj.position.x, kz = keyObj.position.z, e = smooth((t - 0.8) / 3.2); vm.visible = false; suckVM.visible = false;
+    keyObj.position.y = lerp(-1.6, 1.6, e); keyObj.rotation.y += dt * (1 + 5 * (1 - e)); keyObj.userData.halo.lookAt(camera.position);
+    const jets = t < 4.6 ? 1 : Math.max(0, 1 - (t - 4.6) / 0.8);
+    for (let j = 0; j < 8; j++) if (Math.random() < 0.85 * jets) { // eight jets in a ring, ketchup and mustard in turn
+      const a = j / 8 * 6.283 + t * 0.5, r = 2.4, col = j % 2 ? 0xffc21a : 0xd8161a; drop(kx + Math.cos(a) * r, 0.1, kz + Math.sin(a) * r, Math.cos(a) * rand(-0.6, 0.6), rand(9, 14) * (0.6 + 0.4 * Math.sin(t * 3 + j)), Math.sin(a) * rand(-0.6, 0.6), col, 2, rand(0.07, 0.13), 15, 0.25);
+    }
+    if (Math.random() < 0.6) { const a = rand(6.28), r = rand(0.9, 2.0); spark(kx + Math.cos(a) * r, rand(0, 4), kz + Math.sin(a) * r, 0, rand(1, 3), 0, 0xffe9a0, 0.8, 0.028, 0); }   // golden sparkles rising
+    if (!c.ring && t > 0.3) { c.ring = true; SFX.rumble(); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; splat(kx + Math.cos(a) * 2.4, 0, kz + Math.sin(a) * 2.4, rand(1.2, 2), k % 2 ? 0xd9a400 : 0xb00a12); } }
+    const a = 0.6 + t * 0.35, dist = lerp(8.5, 5, smooth(t / 4)); camera.position.set(clamp(kx + Math.sin(a) * dist, -HX + 2, HX - 2), lerp(1.2, 2.3, smooth(t / 4)), clamp(kz + Math.cos(a) * dist, -HZ + 2, HZ - 2)); camera.lookAt(kx, Math.max(0.8, keyObj.position.y), kz);
+    if (t > 5.6) { endCineNow(); G.keyPhase = 1; heavenOff(); showMsg('GRAB THE HOT DOG KEY', 4); refreshBreak(); }
+  },
   end(c, dt) { // out through the door, then the office and the contract
     c.t += dt; const t = c.t; vm.visible = false; suckVM.visible = false;
-    if (t < 7.2) {
-      const k = smooth((t - 0.3) / 2); room.exL.position.x = -1.6 - k * 3.1; room.exR.position.x = 1.6 + k * 3.1; room.hole.visible = false; room.beam.visible = false;
-      const hz = lerp(-HZ + 8, -HZ + 0.8, clamp((t - 1.2) / 5.4, 0, 1)), w = t > 1.2 ? Math.sin(t * 7) : 0;
-      hero.visible = true; hero.position.set(0, 0.012 + Math.abs(w) * 0.022, hz); poseHero(w);
-      camera.position.set(0.62 + Math.sin(t * 0.7) * 0.05, 1.72, hz + 2.05); camera.lookAt(-0.05, 1.3, hz - 2.5);   // close, over the shoulder
-      if (t > 1.2 && (c.fs -= dt) <= 0) { c.fs = 0.45; SFX.step(); }
-      if (t > 5.4) fade(1, '#fff');
-    } else if (c.step === 0) { c.step = 1; hero.visible = false; fade(1, '#000'); bossRoom.visible = false; office.visible = true; paper.position.z = -0.9; setSong(null); acOn(); }
-    else if (t > 8.4) {
+    if (t < 10.6) {
+      const z0 = -HZ + 1.95, turn = smooth(t / 3.2), open = smooth((t - 3.3) / 2.2), wt = clamp((t - 5.2) / 4.6, 0, 1), walking = t > 5.2;
+      room.hole.visible = false; room.beam.visible = false; room.wheel.rotation.z = -turn * 7.5; room.exL.position.x = -1.6 - open * 3.1; room.exR.position.x = 1.6 + open * 3.1; room.wheel.position.x = -open * 3.1;
+      const hz = lerp(z0, -HZ - 1.2, wt), w = walking ? Math.sin(t * 7) : 0; hero.visible = true; hero.position.set(0, 0.012 + Math.abs(w) * 0.022, hz); poseHero(w);
+      if (t < 3.6) { // both hands on the wheel, hauling it round hand over hand
+        const grip = 1 - smooth((t - 3.2) / 0.4); heroLimbs.forEach(([g, a, k], i) => { if (i % 4 === 1) { g.rotation.x = lerp(0, 1.25 + Math.sin(t * 5 + (i > 3 ? Math.PI : 0)) * 0.3 * (1 - turn * 0.3), grip); g.rotation.z = (i > 3 ? 1 : -1) * lerp(0.08, -0.12, grip); } if (i % 4 === 3) g.rotation.x = lerp(0.3, 0.5 + Math.sin(t * 5 + (i > 3 ? Math.PI : 0)) * 0.25, grip); });
+        hero.rotation.y = Math.sin(t * 5) * 0.06 * grip; hero.position.y = 0.012 + Math.abs(Math.sin(t * 5)) * 0.012 * grip;
+        if (Math.floor(t * 5) !== Math.floor((t - dt) * 5) && t < 3.2) { SFX.click(); if (Math.random() < 0.4) SFX.grind(); }
+      }
+      if (!c.clunk && t > 3.25) { c.clunk = true; SFX.thump(); SFX.power(); }
+      const zoom = smooth((t - 3.0) / 2.4);                                                                   // close on the hands and the wheel, then pull back behind him
+      v1.set(lerp(1.25, 0.62, zoom) + Math.sin(t * 0.7) * 0.04, lerp(2.05, 1.72, zoom), lerp(z0 + 1.15, hz + 2.3, zoom)); camera.position.copy(v1);
+      camera.lookAt(lerp(-0.35, -0.05, zoom), lerp(2.2, 1.3, zoom), lerp(-HZ + 0.9, hz - 2.5, zoom));
+      if (walking && (c.fs -= dt) <= 0) { c.fs = 0.45; SFX.step(); }
+      if (t > 8.6) fade(1, '#fff');
+    } else if (c.step === 0) { c.step = 1; hero.visible = false; fade(1, '#000'); bossRoom.visible = false; office.visible = true; paper.position.set(0, 1.02, -0.9); paper.rotation.set(0, 0, 0); setSong(null); acOn(); }
+    else if (t > 11.8) {
       if (c.step === 1) { c.step = 2; fade(0); c.li = -1; c.lt = 2.2; c.ch = 0; c.shown = -1; G.skip = false; }
       camera.position.set(Math.sin(t * 0.4) * 0.03, OFF_Y + 1.62, 1.15); camera.lookAt(0, OFF_Y + 1.72, -2);
+      if (Math.random() < dt * 7) drop(0.2 + rand(-0.01, 0.01), OFF_Y + 2.58, -1.52, rand(-0.08, 0.08), rand(0.25, 0.5), rand(-0.05, 0.05), 0x5a6068, 2.6, rand(0.02, 0.04), -0.15, 0);   // cigar smoke curling up
+      if (Math.floor(t) !== Math.floor(t - dt)) tone('square', Math.floor(t) % 2 ? 1900 : 1500, 900, 0.02, 0.022);                                              // a clock ticking somewhere
       if (c.step === 2) { // the conversation (click, tap or Enter moves it along)
         c.lt -= dt; c.ch += dt * 34; const cur = TALK[c.li];
-        if (cur) { const n = Math.min(cur[1].length, Math.floor(c.ch)); if (n !== c.shown) { c.shown = n; $('dlgTxt').textContent = cur[1].slice(0, n); if (n % 3 === 0 && n < cur[1].length) tone('square', cur[0] ? 205 + rand(30) : 92 + rand(12), 70, 0.04, 0.035); } }
+        if (cur) { const n = Math.min(cur[1].length, Math.floor(c.ch)); if (n !== c.shown) { c.shown = n; $('dlgTxt').textContent = cur[1].slice(0, n); if (n % 2 === 0 && n < cur[1].length && cur[1][n] !== ' ') { const m = cur[0] ? 55 + Math.floor(rand(7)) : 38 + Math.floor(rand(6)), tt = A.ctx ? A.ctx.currentTime : 0; if (A.ctx) { voiceAt(tt, 'sawtooth', m, 0.085, cur[0] ? 0.05 : 0.075, cur[0] ? 1400 : 520, cur[0] ? 900 : 380, rand(-20, 20), 0.012); voiceAt(tt, 'triangle', m + 12, 0.07, 0.02, 2200, 1200, 0, 0.01); } } } }   // a murmur for each of them: his low, yours higher
         if (G.skip && cur && c.shown < cur[1].length) c.ch = 999;            // first press finishes the line
         else if (c.lt <= 0 || (G.skip && cur)) {
           c.li++; c.ch = 0; c.shown = -1; const nx = TALK[c.li];
           if (nx) { c.lt = 1.9 + nx[1].length * 0.06; $('dlgWho').textContent = nx[0] ? 'YOU' : '? ? ?'; $('dlg').className = nx[0] ? 'you' : 'boss'; $('dlgTxt').textContent = ''; }
-          else { c.step = 3; c.pt = 0; $('dlg').className = 'hidden'; SFX.swing(); }
+          else { c.step = 3; c.pt = 0; $('dlg').className = 'hidden'; SFX.slide(); }
         }
         G.skip = false;
       } else { // then he slides the contract across the desk
-        c.pt += dt; const e = 1 - Math.pow(1 - clamp(c.pt / 1.6, 0, 1), 3); paper.position.z = lerp(-0.9, 0.55, e); paper.rotation.y = (1 - e) * 0.5;
-        if (c.pt > 2.4 && c.step === 3) { c.step = 4; G.dialog = true; show($('contract'), true); if (document.pointerLockElement) document.exitPointerLock(); }
+        c.pt += dt; const e = 1 - Math.pow(1 - clamp(c.pt / 1.6, 0, 1), 3), up = smooth((c.pt - 2.0) / 1.1);   // it slides across... then you pick it up
+        paper.position.set(0, 1.02 + up * 0.42, lerp(-0.9, 0.55, e) + up * 0.28); paper.rotation.set(up * 1.05, (1 - e) * 0.5, Math.sin(up * Math.PI) * 0.12);
+        if (!c.lift && c.pt > 2.0) { c.lift = true; SFX.rustle(); }
+        if (c.pt > 3.4 && c.step === 3) { c.step = 4; G.dialog = true; show($('contract'), true); if (document.pointerLockElement) document.exitPointerLock(); }
       }
     }
   },
@@ -2846,7 +2916,7 @@ function startWearCine() {
   if (lamp) { box(1.0, 0.14, 8, glow(0xcfe6ff, 3.2), 0, 0, 0, g); box(1.3, 0.2, 8.3, std(0x0c121d, 0.5, 0.7), 0, 0.14, 0, g); for (const q of [-3, 3]) box(0.05, 1.2, 0.05, std(0x0a0d12, 0.7, 0.2), 0, 0.8, q, g); }   // a light fitting
   else { box(3.6, 0.3, 3.2, std(0x121a2a, 0.4, 0.8), 0, 0, 0, g); const p = mesh(GEO.cylLo, std(0x2a3446, 0.22, 0.95), 0.6, -0.32, 0, 0.26, 4.4, 0.26, g); p.rotation.z = Math.PI / 2; box(1.2, 0.5, 1.2, std(0x1a2436, 0.3, 0.9), -1, -0.3, 0.6, g); }   // a ceiling panel and a length of pipe
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, WALL_H - 0.35, z); mainWorld.add(g);
-  G.cine = { kind: 'wear', t: 0, g, vy: 0, lamp: !!lamp, hit: false, ht: 0, ang: rand(6.28) };
+  G.cine = { kind: 'wear', t: 0, g, vy: 0, lamp: !!lamp, hit: false, ht: 0, cam: findCam(x, 1.5, z, 13, 2.1, rand(6.28), {}) };
   document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; P.sucker = false; syncSucker(); refreshBreak();
 }
 CINES.wear = (c, dt) => {
@@ -2866,15 +2936,17 @@ CINES.wear = (c, dt) => {
     }
   }
   const sh = c.hit && c.t - c.ht < 0.5 ? 0.14 : 0;
-  camera.position.set(clamp(p.x + Math.sin(c.ang) * 14, -HX + 2, HX - 2) + rand(-sh, sh), 2.1 + rand(-sh, sh), clamp(p.z + Math.cos(c.ang) * 14, -HZ + 2, 14)); camera.lookAt(p.x, Math.max(1.2, p.y), p.z);
+  camera.position.set(c.cam.x + rand(-sh, sh), 2.1 + rand(-sh, sh), c.cam.z); camera.lookAt(p.x, Math.max(1.2, p.y), p.z);
   if (c.hit && c.t - c.ht > 1.4) { debris.push(g); if (debris.length > 8) mainWorld.remove(debris.shift()); endCineNow(); refreshBreak(); }
 };
 function updateKey(dt) {
   if (G.keyPhase === 1) {
-    keyObj.rotation.y += dt * 2.2; keyObj.position.y = 1.3 + Math.sin(G.time * 3) * 0.15;
-    if (Math.hypot(P.x - keyObj.position.x, P.z - keyObj.position.z) < 1.9) { G.keyPhase = 2; keyObj.visible = false; room.beam.visible = true; SFX.buy(); showMsg('YOU GOT THE HOT DOG KEY. UNLOCK THE EXIT', 4); }
-  } else if (G.keyPhase === 2 && P.z < -HZ + 4.5 && Math.abs(P.x) < 4) {
-    G.keyPhase = 3; G.cine = { kind: 'end', t: 0, step: 0, fs: 0 }; refreshBreak(); document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; SFX.buy(); SFX.power();
+    keyObj.rotation.y += dt * 2.2; keyObj.position.y = 1.3 + Math.sin(G.time * 3) * 0.15; keyObj.userData.halo.quaternion.copy(camera.quaternion); keyObj.userData.halo.rotation.y -= keyObj.rotation.y; keyObj.userData.halo.lookAt(camera.position);
+    if (Math.random() < dt * 6) spark(keyObj.position.x + rand(-0.6, 0.6), keyObj.position.y + rand(-0.6, 0.8), keyObj.position.z + rand(-0.6, 0.6), 0, rand(0.3, 1.2), 0, 0xffe9a0, 0.6, 0.022, 0);
+    if (Math.hypot(P.x - keyObj.position.x, P.z - keyObj.position.z) < 1.9) { G.keyPhase = 2; keyObj.visible = false; room.beam.visible = true; room.arrow.visible = true; SFX.buy(); showMsg('YOU GOT THE HOT DOG KEY. UNLOCK THE EXIT', 4); }
+  } else if (G.keyPhase === 2) { room.arrow.position.y = 10.6 + Math.sin(G.time * 3.2) * 0.6; room.arrow.rotation.y = Math.sin(G.time * 1.4) * 0.5; }
+  if (G.keyPhase === 2 && P.z < -HZ + 4.5 && Math.abs(P.x) < 4) {
+    room.arrow.visible = false; G.keyPhase = 3; G.cine = { kind: 'end', t: 0, step: 0, fs: 0 }; refreshBreak(); document.body.classList.add('cine'); $('cineName').textContent = ''; $('cineSub').textContent = ''; SFX.buy(); SFX.power();
   }
 }
 function finishEnding(signed) {
@@ -3200,6 +3272,7 @@ if (params.has('autostart')) { // test hook: index.html?autostart&wave=5&money=9
   if (params.has('endwave')) { clearDogs(); G.spawnQ = []; G.countdown = 0; update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   if (params.has('exit')) { G.money = COST; G.inBreak = true; clearDogs(); G.spawnQ = []; P.x = 0; P.z = HZ - 3; P.y = BAL_H; interact(); for (let i = 0, n = (+params.get('exit') || 0) * 60; i < n; i++) update(1 / 60); }
+  if (params.has('keyc')) { enterBossRoom(); G.isFinal = true; G.inBreak = false; G.keyPos = { x: 0, z: -8 }; endWave(); for (let i = 0, n = (+params.get('keyc') || 0) * 60; i < n; i++) { update(1 / 60); updateDrops(1 / 60); } }
   if (params.has('endc')) { enterBossRoom(); G.inBreak = true; G.keyPhase = 2; P.x = 0; P.y = 0; P.z = -HZ + 4; for (let i = 0, n = (+params.get('endc') || 0) * 60; i < n; i++) update(1 / 60); }
   if (params.has('dmg')) { U.dmg = +params.get('dmg'); U.health = 8; P.hp = maxHp(); }
   for (let i = 0, n = (+params.get('sim') || 0) * 60; i < n; i++) {
