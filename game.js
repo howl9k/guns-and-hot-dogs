@@ -2760,11 +2760,15 @@ function buildVM() {
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; mesh(GEO.sphere, spudM, Math.cos(a) * 0.031, Math.sin(a) * 0.031, 0.05, 0.014, 0.014, 0.01, cyl); cz(0.006, 0.006, 0.102, dark, Math.cos(a + 0.52) * 0.05, Math.sin(a + 0.52) * 0.05, 0); }
       par = p0; mag(-0.07, 0.1, 0.02, () => { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; mesh(GEO.sphere, spudM, Math.cos(a) * 0.031, Math.sin(a) * 0.031, -0.012, 0.014, 0.014, 0.022, par); } cz(0.04, 0.04, 0.008, chrome, 0, 0, 0.012); cz(0.012, 0.012, 0.04, dark, 0, 0, 0.034); }, { style: 'six', part: cyl, part0: cyl.position.clone(), tilt: [0.1, 0.25, 0.5] });
     }
-    if (w === 'ak') { // Tater-47: wood furniture, a curved magazine of tots, a charging handle on the side
-      hold(R, 0, 0, 0); lh(-0.005, 0.025, -0.36); stock(); const magM = std(0xb5701c, 0.5, 0.2);
-      b(0.05, 0.065, 0.34, metal, 0, 0.097, -0.1); b(0.046, 0.018, 0.24, dark, 0, 0.138, -0.08); b(0.056, 0.055, 0.2, wood, 0, 0.09, -0.37); cz(0.013, 0.013, 0.34, steel, 0, 0.098, -0.62); cz(0.011, 0.011, 0.22, steel, 0, 0.127, -0.4);
-      cz(0.02, 0.02, 0.05, dark, 0, 0.098, -0.8); b(0.008, 0.045, 0.014, dark, 0, 0.125, -0.72); b(0.03, 0.02, 0.03, dark, 0, 0.155, -0.2); const ch = b(0.034, 0.014, 0.022, chrome, 0.04, 0.118, -0.14);
-      mag(0, 0.05, -0.2, () => { for (let i = 0; i < 4; i++) b(0.034, 0.062, 0.072, magM, 0, -0.03 - i * 0.052, -0.004 - 0.012 * i * i).rotation.x = -0.15 * i; mesh(GEO.cylLo, std(0xd9962e, 0.7, 0), 0, 0.008, 0, 0.014, 0.05, 0.014, par).rotation.x = Math.PI / 2; }, { from: [0, -0.24, -0.08], tilt: [0.1, 0.22, 0.28] }); bolt(ch, [0, 0, 0.075]);
+    if (w === 'ak') { // Tater-47: the whole gun is carved out of potato: skin-on body, handguard and magazine, eyes and all, with a steel barrel through it
+      hold(R, 0, 0, 0); lh(-0.005, 0.025, -0.36); stock();
+      const skinA = new T.MeshStandardMaterial({ color: 0xc9a56b, map: skinTex, bumpMap: skinBump, bumpScale: 3, roughness: 0.82 }), skinB = new T.MeshStandardMaterial({ color: 0x9a7444, map: skinTex, bumpMap: skinBump, bumpScale: 3, roughness: 0.85 }), eye = std(0x4a3420, 0.9, 0), flesh = std(0xf2e3a8, 0.6, 0);
+      const lump = (m, x, y, z, sx, sy, sz) => { const o = mesh(GEO.sphere, m, x, y, z, sx, sy, sz, par); o.castShadow = true; return o; };
+      lump(skinA, 0, 0.1, -0.1, 0.034, 0.042, 0.19); lump(skinA, 0.004, 0.092, 0.03, 0.03, 0.036, 0.07); lump(skinB, 0, 0.092, -0.37, 0.036, 0.036, 0.115);                      // receiver, rear and handguard
+      lump(skinB, 0, 0.134, -0.4, 0.016, 0.014, 0.1); b(0.03, 0.006, 0.2, flesh, 0, 0.141, -0.09);                                                                              // gas tube, and a peeled strip along the top
+      for (const [x, y, z] of [[0.033, 0.105, -0.02], [0.03, 0.085, -0.2], [-0.033, 0.11, -0.13], [0.034, 0.1, -0.36], [-0.03, 0.09, -0.42], [0.02, 0.13, 0.03]]) mesh(GEO.sphere, eye, x, y, z, 0.006, 0.006, 0.008, par);   // potato eyes
+      cz(0.013, 0.013, 0.34, steel, 0, 0.098, -0.62); cz(0.02, 0.02, 0.05, dark, 0, 0.098, -0.8); b(0.008, 0.045, 0.014, dark, 0, 0.125, -0.72); b(0.03, 0.02, 0.03, dark, 0, 0.155, -0.2); const ch = b(0.034, 0.014, 0.022, chrome, 0.04, 0.118, -0.14);
+      mag(0, 0.05, -0.2, () => { for (let i = 0; i < 4; i++) lump(skinB, 0, -0.03 - i * 0.052, -0.004 - 0.012 * i * i, 0.02, 0.036, 0.04).rotation.x = -0.15 * i; mesh(GEO.cylLo, std(0xd9962e, 0.7, 0), 0, 0.008, 0, 0.014, 0.05, 0.014, par).rotation.x = Math.PI / 2; }, { from: [0, -0.24, -0.08], tilt: [0.1, 0.22, 0.28] }); bolt(ch, [0, 0, 0.075]);
     }
     if (w === 'freezer') { // Frozen Fry Blaster: a carton of frozen fries drops in the top, then you pump it
       hold(R, 0, 0, 0); lh(-0.005, -0.005, -0.4); stock(); const ice = glossy(0x9fd8ff, { emissive: new T.Color(0x123a5a) });
@@ -3205,7 +3209,7 @@ function rayDogsAll(ox, oy, oz, dx, dy, dz, range, assist) { // every hot dog al
   return out.sort((a, b) => a.t - b.t);
 }
 /* ---------- sauce shots: actual flying globs that arc, drip and splat where they land ---------- */
-const GLOB_MAX = 110, GLOB = { pistol: [62, 0.085, 0], smg: [62, 0.065, 0], shotgun: [48, 0.06, 0], rifle: [115, 0.1, 5], ak: [70, 0.07, 0], freezer: [50, 0.07, 0] };
+const GLOB_MAX = 110, GLOB = { pistol: [62, 0.085, 0], smg: [62, 0.065, 0], shotgun: [48, 0.06, 0], rifle: [115, 0.1, 5], ak: [70, 0.03, 0], freezer: [50, 0.045, 0] };
 const globMesh = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), glossy(0xffffff), GLOB_MAX);
 globMesh.frustumCulled = false; globMesh.count = 0; scene.add(globMesh);
 for (let i = 0; i < GLOB_MAX; i++) globMesh.setColorAt(i, WHITE);
