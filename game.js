@@ -4435,7 +4435,7 @@ const CARDS = {
 const frenzyCap = () => 10 + 8 * U.ffrenzy, frenzyMult = () => 1 + Math.min(G.combo, frenzyCap()) * 0.04, frenzyDur = () => 3 + 0.8 * U.ffrenzy + 0.6 * CARD('long'), maxSh = () => 30 * U.fsour + 20 * CARD('cream');
 let mashDepth = 0, curW = null;
 function frySpawn(d) {
-  const sp = G.special;
+  const sp = G.special; d.hp *= 0.6;   // ordinary potatoes go down a few hits sooner
   if (sp === 'stampede') d.hp *= 0.65;
   if (sp === 'speed') { d.speed *= 1.3; d.val = Math.round(d.val * 1.4); }
   if (Math.random() < 0.015 + 0.025 * U.fgold + 0.02 * CARD('lucky') + (sp === 'gold' ? 0.18 : 0)) { d.golden = true; d.val *= 8; d.mat.color.set(0xffc93a); d.mat.metalness = 0.8; d.mat.roughness = 0.3; d.speed *= 1.15; }
@@ -4538,7 +4538,7 @@ function updateBuds(dt) {
       const ty = best.y + best.off + 0.8 * best.sc, sx = b.x + Math.sin(b.yaw) * 0.75, sz = b.z + Math.cos(b.yaw) * 0.75;
       for (let k = 1; k <= 6; k++) { const t = k / 7; spark(lerp(sx, best.x, t), lerp(1.02, ty, t), lerp(sz, best.z, t), 0, 0, 0, 0xb6ff5a, 0.1, 0.07, 0); }
       tone('square', 880, 420, 0.06, 0.03);
-      damageDog(best, hpBase() * 0.22 * (1 + 0.15 * (U.fbud - 1)) * (1 + 0.25 * CARD('budpow')), best.x, ty, best.z);
+      damageDog(best, hpBase() * 0.13 * (1 + 0.15 * (U.fbud - 1)) * (1 + 0.25 * CARD('budpow')), best.x, ty, best.z);
     }
   }
 }
